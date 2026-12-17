@@ -1,0 +1,198 @@
+https://www.wemakedevs.org/aws/winter
+analyse all the info provided about this hackathon and we are taking part in this, so tell me by analysing al this, search all the info about this one from the give web link also, and tell me which suitable listed project idea we can build and why?, what unique we can do in it and also how we gonna stand out and intrgrate most of the specified services and providers..
+
+Fetching the hackathon page to review the details.
+
+I'll read the live page first, then check the rules, the Amazon interview terms and past winners, since those could change which idea is worth picking.
+
+Winter Hacks plan for ClutchX
+
+Build Blanket Run. It has a hard engineering problem you can prove on video, it doesn't depend on a flaky external API, and it lines up with your distributed systems work on Orchestrix.
+
+Do these tonight
+Both of you verify on AWS Builder Center now. The event page allows verifying after you submit, but the rules (updated Dec 16) say that for the Amazon interview, your student status must be verified before the hackathon you enter. It has already started, so also email contact@wemakedevs.org and get their answer in writing. [wemakedevs](https://www.wemakedevs.org/aws/rules)
+Test one Bedrock call on your AWS account. Some builders with new Indian accounts have been blocked from Bedrock. Find out today and not on Saturday. [builder.aws.com](https://builder.aws.com/content/3JbM1H7B7745NDoSMi8LdA8plWh/building-adhikar-ai-a-post-rejection-welfare-repair-agent-on-aws)
+Create a fresh public repo and commit from today. A repo history that doesn't match the event dates disqualifies the whole team. [wemakedevs](https://www.wemakedevs.org/aws/rules)
+What actually decides this
+The video is nearly everything. If it doesn't show a feature, that feature doesn't count. [wemakedevs](https://www.wemakedevs.org/aws/winter/rules)
+Prizes and interviews are separate, decided by different people against different criteria. You want a moving story for the prize and visible engineering depth for Amazon. [wemakedevs](https://www.wemakedevs.org/aws/rules)
+The field is big. You have 23,000+ registrations, and First Commit alone got 1,180 submissions. A decent CRUD app will disappear. [wemakedevs](https://www.wemakedevs.org/blogs/announcing-winter-hacks)
+Winners have one memorable moment. Beacon, built solo, finds an outage, proposes a fix and lets the engineer approve it by voice. You need your version of that. [x](https://x.com/WeMakeDevs/status/2105989441693319514)
+The six ideas compared
+Idea	Impact	Feasible	Demo	Main risk	Verdict
+Blanket Run	High	High	High	Looks like CRUD if you skip the hard part	Build this
+Clear Air Window	Medium	Medium	Medium	Patchy station data, and Env Hacks already had an Air track	Backup
+Andaaz Se	High	Medium	High	Matching speech to actions can eat two days	Good, risky
+Shaadi Seating	Medium	Medium	High	Turns into an optimisation project with a thin AWS story	Maybe
+Fog Mode	High	Low	Medium	Reliable live train data, plus organisers already publicised the fog alert angle	Skip
+Secret Santa	Low	High	Low	Far too common	Skip
+How to make it yours
+
+Pitch: "It's 7°C tonight. There are 40 blankets in Kothrud and 40 people without one in Shivajinagar. Blanket Run closes that gap before dark."
+
+Four features, in priority order:
+
+Race-proof claims. Two volunteers tap the same bundle at once and exactly one wins, using DynamoDB transactions. Add a "Break it" button that fires 500 simultaneous claims and shows zero double bookings live. This is your memorable moment.
+Mid-route rescue. A shelter fills up while the volunteer is driving. The app reroutes them to the next neediest shelter and explains why.
+Cold-priority matching. Rank shelters by tonight's forecast low (Open-Meteo), unmet need and distance, so the coldest gap gets served first.
+Voice requests in Hindi or Marathi. A caretaker says "bees kambal chahiye, do bachchon ke jacket" and a Strands agent turns it into a structured request. Cut this first if you fall behind.
+Where each service fits
+text
+ Volunteer / Shelter / Coordinator
+                |
+        Amplify (PWA) ---- Cognito (roles)
+                |
+           API Gateway
+                |
+        Lambda + Cedar (who may do what)
+          /     |      \
+  DynamoDB     S3      Strands Agent + Bedrock
+  stock,     photos,   voice -> request,
+  claims     audio     reroute explanation
+      |                  (Transcribe for audio)
+  DynamoDB Streams
+      |
+  EventBridge -> SNS (reroute + unclaimed alerts)
+
+ Dev and deploy: SAM CLI + LocalStack
+
+That covers 10 from their list: Lambda, API Gateway, Amplify, S3, DynamoDB, Cognito, Strands Agents, Cedar, SAM CLI and LocalStack. Bedrock, Transcribe, EventBridge and SNS come on top.
+
+I'd deliberately skip EC2, Lightsail, ECS, RDS, SageMaker, OpenSearch, EKS Anywhere, Firecracker, Finch, Corretto and PartyRock. They have no real job here, and an Amazon interviewer will ask why each service is in your diagram.
+
+Schedule
+When	Ship
+Thu night	Data model, repo, SAM skeleton, "hello" deployed
+Fri	Stock, requests, atomic claims, three role views
+Sat by 6 PM	Rerouting, priority matching, Break it button
+Sat night	Voice if time allows, then feature freeze
+Sun by 6 PM	Video, README with architecture, writeup, list of AI tools used
+Sun by 9 PM	Upload to YouTube, test links signed out, submit
+
+You have two seats open. If you add one person, make it someone strong at frontend and video.
+
+The 3-minute video
+0:00–0:20 A cold night and the mismatch, told through one shelter
+0:20–1:30 Request → match → claim → delivery, on two real phones
+1:30–2:10 Both phones claim at once, then hit Break it
+2:10–2:40 Architecture, with CloudWatch logs running
+2:40–3:00 Delivered blankets and one closing line
+
+If you can get a real NGO or night shelter in Pune to use it for 15 minutes on Saturday, film that. Ten seconds of a real caretaker using your app will do more than any extra feature.
+
+Sources:
+
+[Winter Hacks event page](https://www.wemakedevs.org/aws/winter)
+[Official rules and fast-track terms](https://www.wemakedevs.org/aws/rules)
+[Winter Hacks announcement](https://www.wemakedevs.org/blogs/announcing-winter-hacks)
+[Beacon Night Shift](https://x.com/WeMakeDevs/status/2105989441693319514)
+[Bedrock issue on a new Indian account](https://builder.aws.com/content/3JbM1H7B7745NDoSMi8LdA8plWh/building-adhikar-ai-a-post-rejection-welfare-repair-agent-on-aws)
+
+what is sam cli actuaaly? and how we gonna deploy whole thing on it?
+
+SAM CLI is a command-line tool that deploys your backend to AWS. You don't deploy on it, you deploy with it. Think git push, but for AWS infrastructure.
+
+You write one file, template.yaml, saying "I want a Lambda, an API and a DynamoDB table". You run sam deploy, and AWS creates all of it and connects it together. SAM stands for Serverless Application Model.
+
+Who deploys what in Blanket Run
+Part	Deployed by
+Lambda, API Gateway	SAM
+DynamoDB + Streams	SAM
+S3, Cognito	SAM
+EventBridge, SNS, IAM permissions	SAM
+Cedar policies	SAM (bundled inside the Lambda code)
+Strands agent	SAM (Python code in a Lambda)
+Bedrock, Transcribe	Nothing to deploy, your Lambda calls them
+React frontend	Amplify Hosting, straight from GitHub
+How it looks
+text
+blanket-run/
+├── template.yaml        # all your infrastructure
+├── backend/
+│   ├── claims/app.py
+│   ├── requests/app.py
+│   └── agent/app.py
+└── frontend/            # Amplify deploys this
+
+A tiny but complete template.yaml:
+
+yaml
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+
+Resources:
+  BundlesTable:
+    Type: AWS::Serverless::SimpleTable
+    Properties:
+      PrimaryKey:
+        Name: id
+        Type: String
+
+  ClaimFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/claims/
+      Handler: app.handler
+      Runtime: python3.12
+      Environment:
+        Variables:
+          TABLE: !Ref BundlesTable
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref BundlesTable
+      Events:
+        Claim:
+          Type: HttpApi
+          Properties:
+            Path: /claims
+            Method: post
+
+That gives you a table, a function, a public API endpoint and the permission for the function to use the table.
+
+Deploying, step by step
+Install the [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), [SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html) and Docker.
+Log in with aws configure, using an IAM user's keys (not root). Set the region to ap-south-1 (Mumbai).
+Build with sam build.
+Test locally with sam local start-api, which runs your API at localhost:3000. It doesn't create a local DynamoDB, which is where LocalStack comes in.
+Deploy the first time with sam deploy --guided. It asks for a stack name (blanket-run), region and permissions, then saves your answers.
+Deploy every change after that with sam build && sam deploy.
+Deploy the frontend: Amplify console → Create new app → GitHub → pick the repo → set the app root to frontend → add your API URL as an environment variable. Every push to main now redeploys it.
+Things that will probably bite you
+CORS. Allow your Amplify URL on the API, or the frontend's calls will fail while Postman works fine.
+Leaked keys. Your repo has to be public, so put .env in .gitignore before your first commit.
+Agent timeouts. Lambda defaults to 3 seconds. Give the Strands function Timeout: 29, since API Gateway will cut the request off at around 30 anyway.
+Heavy Python packages. Build with sam build --use-container so dependencies are compiled for Lambda and not for your laptop.
+
+Tonight, deploy just the small template above with one function that returns "ok". Once that URL works, the rest is adding more blocks to the same file.
+
+will this all be achieved by aws free tier plan and within the 100$ credits?
+
+Yes, easily. I'd expect you to spend under $5 of your $100. The one likely problem is Transcribe, and there's an easy way around it.
+
+Rough cost, including testing and demo
+Service	Your usage	Estimated cost
+Lambda	A few thousand calls (1M/month are always free)	$0
+DynamoDB	A few MB (25 GB is always free)	$0
+S3	Some photos (well under 5 GB)	~$0
+API Gateway	A few thousand requests	Cents
+Amplify Hosting	One small app, 20–30 builds	$0–2
+Cognito	Under 50 users	$0
+EventBridge, SNS (email), CloudWatch	Light	Cents
+Bedrock (Nova Lite)	~1,000 short calls	Under $1
+Strands, Cedar, SAM CLI, LocalStack community tooling	Libraries and dev tools	No AWS charge
+Total		About $1–5
+
+These are estimates for hackathon-level traffic. On the Free plan, you aren't charged unless you switch to the Paid plan, and you can earn up to $100 more in credits on top of your first $100. [aws.amazon.com](https://aws.amazon.com/free)
+
+Four catches
+Transcribe may be blocked on the Free plan. An AWS Builder Center post lists it among the services only available on the Paid plan. Don't upgrade for it. Use the browser's Web Speech API (hi-IN or mr-IN) for speech-to-text and send the text to your Strands agent. [builder.aws.com](https://builder.aws.com/content/2zmBcwokU8Y0C1zacGmXsRDpXP6/aws-free-tier-unlock-dollar200-in-free-credits-for-new-users)
+Bedrock can fail on new Indian accounts even if you have credits. Test it tonight. Keep a form-based request flow so the app still works without it.
+The "Break it" button could get throttled. New accounts have reduced Lambda concurrency, so 500 parallel invocations may just return 429s. Have one Lambda fire the competing DynamoDB writes internally, and test with 50 before trying 500. [docs.amazonaws.cn](https://docs.amazonaws.cn/en_us/lambda/latest/dg/limits.html)
+Don't use SMS for alerts. It costs per message and India needs DLT registration for normal SMS delivery. Use SNS email or in-app alerts.
+Do this in the first 10 minutes
+Confirm the account says Free plan in Billing, and don't click Upgrade
+Create a $10 budget alert in AWS Budgets (this is also one of the tasks that earns extra credits)
+Stay away from NAT Gateway, RDS, OpenSearch Service, SageMaker endpoints and EC2, which are what usually drains student credits. You need none of them
+Check your Lambda concurrency in Service Quotas
+
+Also, the Free plan ends after 6 months or when your credits run out, whichever is first. That's plenty of time to keep the demo live through judging and any Amazon interview. [aws.amazon.com](https://aws.amazon.com/de/free/faqs/)
