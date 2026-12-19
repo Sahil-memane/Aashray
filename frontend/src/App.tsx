@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+import Account, { authConfigured } from './auth/Account'
 
 type HealthState =
   | { status: 'loading' }
   | { status: 'ok'; body: string }
   | { status: 'error'; message: string }
 
-function App() {
+function Health() {
   const apiUrl = import.meta.env.VITE_API_URL ?? ''
   const [health, setHealth] = useState<HealthState>({ status: 'loading' })
 
@@ -47,4 +48,7 @@ function App() {
   )
 }
 
-export default App
+export default function App() {
+  if (authConfigured && window.location.pathname !== '/health') return <Account />
+  return <Health />
+}
