@@ -236,6 +236,8 @@ aws bedrock-runtime converse --region ap-south-1 \
 
 **Exit criteria:** the Bedrock call returns text, or you have recorded that requests will be form only and P13 is dropped. All tools report a version.
 
+**Progress, 19 Dec 2026:** All six CLI version checks passed. The Bedrock and Lambda quota checks stopped before reaching AWS because the CLI had no credentials. The Bedrock decision is pending. Student verification, organizer contact, the Free plan, the $10 budget alert and the LocalStack token still need confirmation.
+
 ### Phase 1: Walking Skeleton and CI
 **Owner:** Solo developer. **Depends on:** P0.
 

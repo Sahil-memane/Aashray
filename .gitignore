@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+.aws-sam/
+node_modules/
+frontend/dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+volume/
+samconfig.toml.local
