@@ -1,0 +1,10 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "aashray"
+resolve_s3 = true
+s3_prefix = "aashray"
+region = "ap-south-1"
+capabilities = "CAPABILITY_IAM"
+parameter_overrides = "FrontendOrigin=\"https://aashray.amplify.app\""
+confirm_changeset = false
