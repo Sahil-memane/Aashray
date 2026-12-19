@@ -222,7 +222,7 @@ P0 to P12 plus the finish block is about 44 hours, and voice, expiry and photos 
 
 1. Verify student status on AWS Builder Center.
 2. Email contact@wemakedevs.org about verification timing: the event page allows it after submission, while the fast-track rules say before the hackathon.
-3. Confirm the Free plan and create a $10 budget alert.
+3. Confirm the Free plan. Keep the existing monthly USD 30 budget.
 4. Test Bedrock from your terminal:
 
 ```bash
@@ -234,9 +234,17 @@ aws bedrock-runtime converse --region ap-south-1 \
 5. Check the Lambda concurrent executions value in Service Quotas.
 6. Install the tools in section 1.2 and get a LocalStack token.
 
-**Exit criteria:** the Bedrock call returns text, or you have recorded that requests will be form only and P13 is dropped. All tools report a version.
+**Exit criteria:** the Bedrock call returns model text and the Mumbai Lambda concurrency quota is verified. All tools report a version.
 
-**Progress, 19 Dec 2026:** All six CLI version checks passed. The Bedrock and Lambda quota checks stopped before reaching AWS because the CLI had no credentials. The Bedrock decision is pending. Student verification, organizer contact, the Free plan, the $10 budget alert and the LocalStack token still need confirmation.
+**Progress, 19 Dec 2026:** All six CLI version checks passed. The Bedrock and Lambda quota checks stopped before reaching AWS because the CLI had no credentials. The Bedrock decision is pending. Student verification, organizer contact, the Free plan and the LocalStack token still need confirmation.
+
+CloudShell in the project's confirmed region, `ap-south-1`, reported that AWS account verification is in progress and environment creation may take up to two days. Local CLI sign-in separately returned `TOKEN_EXPIRED`. Resume the AWS checks when an authenticated environment is available.
+
+**20 Dec 2026:** STS confirmed the local `aashray-iam` profile. AWS denied the Nova Lite invocation, Lambda account settings, Free Tier plan lookup and budget listing because the IAM user lacked the corresponding permissions. Quota, billing and model availability remain unverified.
+
+After the IAM policy update, AWS confirmed the Free plan and one monthly USD 30 budget. Lambda denied both the account settings and applied quota reads in Mumbai. The APAC Nova Lite smoke test returned `ValidationException: Operation not allowed` (request ID `5a53e5c1-6f31-4072-bee0-8fca6497bb86`). Both checks remain required. Hosted deployment remains unverified.
+
+**Latest verification, 20 Dec:** Lambda account settings and Service Quotas independently confirmed 10 concurrent executions in Mumbai, all 10 unreserved. The APAC Nova Lite inference profile is active. Bedrock reports agreement, entitlement and region availability as `AVAILABLE` and authorization as `NOT_AUTHORIZED`. The Converse call returned no model text (`ValidationException: Operation not allowed`, request ID `59467219-49b1-4a14-bb36-6ea78bce0723`). Bedrock verification remains open.
 
 ### Phase 1: Walking Skeleton and CI
 **Owner:** Solo developer. **Depends on:** P0.
@@ -339,6 +347,8 @@ jobs:
 ```
 
 **Integration:** phone browser → Amplify → API Gateway → Lambda.
+
+**20 Dec 2026:** The deployed Mumbai API at `https://lpeaemqf22.execute-api.ap-south-1.amazonaws.com/health` returned HTTP 200 and `{"status":"ok"}`. CORS allowed the local Vite origin. The frontend production build passed with this API's base URL. Amplify hosting and the phone-browser check are pending.
 
 **Exit criteria:** the Amplify page shows "ok" on your phone and CI is green.
 
