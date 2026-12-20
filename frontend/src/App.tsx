@@ -49,6 +49,7 @@ function Health() {
 }
 
 export default function App() {
-  if (authConfigured && window.location.pathname !== '/health') return <Account />
+  const path = window.location.pathname.replace(/\/$/, '')
+  if (authConfigured && path !== '/health' && path !== '/health/index.html') return <Account />
   return <Health />
 }

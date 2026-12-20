@@ -46,7 +46,7 @@ If any existing table shows Remove or replacement, answer `N` and stop.
 
 Then confirm the stack: `aws cloudformation describe-stacks --stack-name aashray --profile aashray --query "Stacks[0].StackStatus"` should say `UPDATE_COMPLETE`.
 
-Note: `FrontendOrigin` is still a placeholder. Set the real Amplify URL later and redeploy.
+The hosted frontend is `https://aashray.amplify.app`. The live API returns this exact CORS origin.
 
 ## 4. Reset the demo users and passwords
 
@@ -78,7 +78,7 @@ Known: the real Pune low is about 18 C, so every shelter gets the minimum urgenc
 
 ## 6. Verify live (sign in on the frontend)
 
-Frontend: `cd frontend; npm run dev` (uses `frontend/.env.local`, already created).
+Use `https://aashray.amplify.app` for checkpoint evidence. Local development uses `cd frontend; npm run dev` and requires the API URL and Cognito IDs in the Vite environment.
 
 | # | Check | Expected |
 |---|---|---|

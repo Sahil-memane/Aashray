@@ -211,7 +211,7 @@ Single source of truth for status. Update this table and the phase's own note wh
 | Phase | Status | Last updated | What is proven | What is still open |
 |---|---|---|---|---|
 | P0 Accounts and risks | Blocked (partial) | 20 Dec | Free plan, USD 30 budget, Lambda concurrency 10 | Bedrock `NOT_AUTHORIZED`; student verification, organizer email, LocalStack token unconfirmed |
-| P1 Skeleton and CI | In code | 20 Dec | `/health` returns 200 on the deployed API; frontend build passes | Amplify hosting, phone check, CI run result |
+| P1 Skeleton and CI | Deployed | 20 Dec | Hosted sign-in renders at a phone-sized viewport; API health and CORS pass; CI succeeded on `6e46e51` | Confirm direct frontend health route and test on a physical phone |
 | P2 Auth and authorization | Deployed; manually tested | 20 Dec | Live: authorizer 401 without token; demo users (3) exist in Cognito and the Users table; password reset run; Shivam signed in per role on localhost and reported it working | Exact per-role results not recorded; phone check |
 | P3 Master data and requests | Deployed; manually tested | 20 Dec | Live: 3 shelters, 2 points, 8 bundles, 4 requests seeded; Shivam tested on localhost against the live API and reported it working | Shelter isolation result not recorded; phone check |
 | P4 Claims and Break it | Deployed; manually tested | 20 Dec | Stack `aashray` UPDATE_COMPLETE; `/claims` returns 401 without token; 106 unit tests pass; Shivam ran the live checklist and reported it working | Break it 50/500 numbers (`double_bookings` = 0) were not captured here: record them before tagging |
