@@ -7,6 +7,14 @@ Parameters:
     Type: String
     Default: http://localhost:5173
 
+  CoordinatorEmail:
+    Type: String
+    Default: ''
+    Description: Email for stranded-delivery alerts. Leave empty to skip. The recipient must confirm the SNS subscription email.
+
+Conditions:
+  HasCoordinatorEmail: !Not [!Equals [!Ref CoordinatorEmail, '']]
+
 Globals:
   Function:
     Runtime: python3.12
@@ -142,6 +150,52 @@ Resources:
             - AttributeName: shelter_id
               KeyType: HASH
             - AttributeName: created_at
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  Claims:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: claim_id
+          AttributeType: S
+        - AttributeName: volunteer_id
+          AttributeType: S
+        - AttributeName: created_at
+          AttributeType: S
+        - AttributeName: request_id
+          AttributeType: S
+        - AttributeName: status
+          AttributeType: S
+        - AttributeName: expires_at
+          AttributeType: S
+      KeySchema:
+        - AttributeName: claim_id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: volunteer-created-index
+          KeySchema:
+            - AttributeName: volunteer_id
+              KeyType: HASH
+            - AttributeName: created_at
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: request-status-index
+          KeySchema:
+            - AttributeName: request_id
+              KeyType: HASH
+            - AttributeName: status
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: status-expiry-index
+          KeySchema:
+            - AttributeName: status
+              KeyType: HASH
+            - AttributeName: expires_at
               KeyType: RANGE
           Projection:
             ProjectionType: ALL
@@ -385,7 +439,328 @@ Resources:
             Path: /requests/{id}
             Method: PATCH
 
+  ClaimsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/functions/claims/
+      Handler: app.handler
+      Layers: [!Ref CommonLayer]
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref Users
+          BUNDLES_TABLE: !Ref Bundles
+          REQUESTS_TABLE: !Ref Requests
+          CLAIMS_TABLE: !Ref Claims
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !GetAtt Users.Arn
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt Bundles.Arn
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:UpdateItem
+                - dynamodb:Query
+              Resource:
+                - !GetAtt Requests.Arn
+                - !Sub ${Requests.Arn}/index/shelter-created-index
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:Query
+                - dynamodb:Scan
+              Resource:
+                - !GetAtt Claims.Arn
+                - !Sub ${Claims.Arn}/index/volunteer-created-index
+                - !Sub ${Claims.Arn}/index/request-status-index
+      Events:
+        CreateClaim:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /claims
+            Method: POST
+        ListClaims:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /claims
+            Method: GET
+        PickupClaim:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /claims/{id}/pickup
+            Method: POST
+        DeliverClaim:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /claims/{id}/deliver
+            Method: POST
+        ReleaseClaim:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /claims/{id}/release
+            Method: POST
+
+  DemoFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/functions/demo/
+      Handler: app.handler
+      Layers: [!Ref CommonLayer]
+      MemorySize: 1024
+      Timeout: 29
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref Users
+          BUNDLES_TABLE: !Ref Bundles
+          REQUESTS_TABLE: !Ref Requests
+          CLAIMS_TABLE: !Ref Claims
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:DeleteItem
+              Resource: !GetAtt Users.Arn
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+              Resource:
+                - !GetAtt Bundles.Arn
+                - !GetAtt Requests.Arn
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:Query
+              Resource:
+                - !GetAtt Claims.Arn
+                - !Sub ${Claims.Arn}/index/request-status-index
+      Events:
+        Stress:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /demo/stress
+            Method: POST
+
+  MatchesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/functions/matches/
+      Handler: app.handler
+      Layers: [!Ref CommonLayer]
+      MemorySize: 512
+      Timeout: 15
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref Users
+          SHELTERS_TABLE: !Ref Shelters
+          COLLECTION_POINTS_TABLE: !Ref CollectionPoints
+          BUNDLES_TABLE: !Ref Bundles
+          REQUESTS_TABLE: !Ref Requests
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !GetAtt Users.Arn
+            - Effect: Allow
+              Action: dynamodb:Scan
+              Resource:
+                - !GetAtt Shelters.Arn
+                - !GetAtt CollectionPoints.Arn
+            - Effect: Allow
+              Action: dynamodb:Query
+              Resource:
+                - !Sub ${Bundles.Arn}/index/status-point-index
+                - !Sub ${Requests.Arn}/index/status-created-index
+      Events:
+        ListMatches:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /matches
+            Method: GET
+
+  WeatherFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/functions/weather/
+      Handler: app.handler
+      Layers: [!Ref CommonLayer]
+      Timeout: 60
+      Environment:
+        Variables:
+          SHELTERS_TABLE: !Ref Shelters
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:Scan
+                - dynamodb:UpdateItem
+              Resource: !GetAtt Shelters.Arn
+      Events:
+        Every3Hours:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: rate(3 hours)
+
+  Notifications:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: user_id
+          AttributeType: S
+        - AttributeName: sort_key
+          AttributeType: S
+      KeySchema:
+        - AttributeName: user_id
+          KeyType: HASH
+        - AttributeName: sort_key
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  AlertTopic:
+    Type: AWS::SNS::Topic
+
+  AlertSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasCoordinatorEmail
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Ref CoordinatorEmail
+
+  RerouteDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+
+  RerouteFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/functions/reroute/
+      Handler: app.handler
+      Layers: [!Ref CommonLayer]
+      Timeout: 60
+      Environment:
+        Variables:
+          BUNDLES_TABLE: !Ref Bundles
+          REQUESTS_TABLE: !Ref Requests
+          CLAIMS_TABLE: !Ref Claims
+          SHELTERS_TABLE: !Ref Shelters
+          COLLECTION_POINTS_TABLE: !Ref CollectionPoints
+          NOTIFICATIONS_TABLE: !Ref Notifications
+          ALERT_TOPIC_ARN: !Ref AlertTopic
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt Bundles.Arn
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:UpdateItem
+                - dynamodb:Query
+              Resource:
+                - !GetAtt Requests.Arn
+                - !Sub ${Requests.Arn}/index/status-created-index
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:UpdateItem
+                - dynamodb:Query
+              Resource:
+                - !GetAtt Claims.Arn
+                - !Sub ${Claims.Arn}/index/request-status-index
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:Scan
+              Resource:
+                - !GetAtt Shelters.Arn
+                - !GetAtt CollectionPoints.Arn
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt Notifications.Arn
+            - Effect: Allow
+              Action: sns:Publish
+              Resource: !Ref AlertTopic
+      Events:
+        RequestChanges:
+          Type: DynamoDB
+          Properties:
+            Stream: !GetAtt Requests.StreamArn
+            StartingPosition: LATEST
+            BatchSize: 10
+            MaximumRetryAttempts: 3
+            DestinationConfig:
+              OnFailure:
+                Type: SQS
+                Destination: !GetAtt RerouteDeadLetterQueue.Arn
+
+  NotificationsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/functions/notifications/
+      Handler: app.handler
+      Layers: [!Ref CommonLayer]
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref Users
+          NOTIFICATIONS_TABLE: !Ref Notifications
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !GetAtt Users.Arn
+            - Effect: Allow
+              Action:
+                - dynamodb:Query
+                - dynamodb:UpdateItem
+              Resource: !GetAtt Notifications.Arn
+      Events:
+        ListNotifications:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /notifications
+            Method: GET
+        MarkRead:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /notifications/read
+            Method: POST
+
 Outputs:
+  AlertTopicArn:
+    Value: !Ref AlertTopic
+  RerouteDeadLetterQueueUrl:
+    Value: !Ref RerouteDeadLetterQueue
+  WeatherFunctionName:
+    Value: !Ref WeatherFunction
+  ClaimsTable:
+    Value: !Ref Claims
   ApiUrl:
     Description: HTTP API base URL
     Value: !Sub https://${Api}.execute-api.${AWS::Region}.amazonaws.com

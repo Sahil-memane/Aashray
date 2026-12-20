@@ -1,7 +1,7 @@
 permit (principal in Aashray::Role::"coordinator", action, resource);
 
 permit (principal in Aashray::Role::"volunteer",
-        action == Aashray::Action::"claimBundle", resource);
+        action in [Aashray::Action::"claimBundle", Aashray::Action::"listMatches"], resource);
 
 permit (principal in Aashray::Role::"volunteer",
         action in [Aashray::Action::"pickupClaim", Aashray::Action::"deliverClaim",

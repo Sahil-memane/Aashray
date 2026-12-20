@@ -36,6 +36,27 @@ class CreateRequestBody(StrictModel):
     note: str | None = Field(default=None, max_length=200)
 
 
+class CreateClaimBody(StrictModel):
+    bundle_id: str = Field(min_length=1, max_length=64)
+    request_id: str = Field(min_length=1, max_length=64)
+
+
+class DeliverBody(StrictModel):
+    handoff_code: str = Field(pattern=r"^\d{4}$")
+
+
+class ReleaseBody(StrictModel):
+    reason: str | None = Field(default=None, max_length=200)
+
+
+class MarkReadBody(StrictModel):
+    id: str = Field(min_length=1, max_length=200)
+
+
+class StressBody(StrictModel):
+    attempts: int = Field(ge=2, le=500)
+
+
 class UpdateRequestBody(StrictModel):
     quantity_needed: int = Field(ge=0, le=500)
     version: int = Field(ge=1)
