@@ -421,6 +421,11 @@ export type OnRouteItem = {
   shelter_name: string
   tonight_min_c: number | null
   extra_minutes: number
+  direct_minutes?: number
+  detour_minutes?: number
+  pickup_minutes?: number
+  delivery_minutes?: number
+  finish_minutes?: number
   score: number
   estimated: boolean
   stops: string[]
@@ -433,8 +438,14 @@ export const findOnRoute = (
   start: { lat: number; lng: number },
   end: { lat: number; lng: number },
   departAt?: string,
+  maxExtraMinutes = 10,
 ) =>
-  apiFetch<{ items: OnRouteItem[]; estimated: boolean }>('/plan/on-route', {
+  apiFetch<{ items: OnRouteItem[]; estimated: boolean; direct_minutes?: number }>('/plan/on-route', {
     method: 'POST',
-    body: JSON.stringify({ start, end, ...(departAt ? { depart_at: departAt } : {}) }),
+    body: JSON.stringify({
+      start,
+      end,
+      ...(departAt ? { depart_at: departAt } : {}),
+      max_extra_minutes: maxExtraMinutes,
+    }),
   })
