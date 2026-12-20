@@ -10,6 +10,7 @@ import {
   Home,
   LayoutDashboard,
   LogOut,
+  MapPin,
   Menu,
   Navigation,
   Package,
@@ -22,6 +23,7 @@ import { usePolling } from '../hooks/usePolling'
 import VolunteerPage from '../pages/volunteer/VolunteerPage'
 import ShelterPage from '../pages/shelter/ShelterPage'
 import CoordinatorPage from '../pages/coordinator/CoordinatorPage'
+import LiveMapPage from '../pages/map/LiveMapPage'
 import NotificationBanner from './NotificationBanner'
 import Brand from './Brand'
 
@@ -61,17 +63,20 @@ export default function Workspace({ profile, logout }: { profile: Profile; logou
       ? [
           screen('', 'Find deliveries', Navigation, <VolunteerPage view="find" />),
           screen('/deliveries', 'My deliveries', Package, <VolunteerPage view="deliveries" />),
+          screen('/map', 'Map', MapPin, <LiveMapPage role={profile.role} />),
         ]
       : profile.role === 'SHELTER'
         ? [
             screen('', 'My shelter', Home, <ShelterPage profile={profile} view="home" />),
             screen('/requests', 'Requests', ClipboardList, <ShelterPage profile={profile} view="requests" />),
             screen('/incoming', 'Incoming', Package, <ShelterPage profile={profile} view="incoming" />),
+            screen('/map', 'Map', MapPin, <LiveMapPage role={profile.role} />),
           ]
         : [
             screen('', 'Overview', LayoutDashboard, <CoordinatorPage tab="exceptions" />),
             screen('/stock', 'Stock', Boxes, <CoordinatorPage tab="stock" />),
             screen('/requests', 'Requests', ClipboardList, <CoordinatorPage tab="requests" />),
+            screen('/map', 'Map', MapPin, <LiveMapPage role={profile.role} />),
             screen('/places', 'Places & access', Building2, <CoordinatorPage tab="places" />),
             screen('/break-it', 'Break it', FlaskConical, <CoordinatorPage tab="break" />),
           ]

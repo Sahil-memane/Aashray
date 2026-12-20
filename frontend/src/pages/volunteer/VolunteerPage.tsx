@@ -10,6 +10,7 @@ import {
   ITEM_LABELS,
   pickupClaim,
   releaseClaim,
+  shareClaimLocation,
   type Claim,
   type ClaimStatus,
   type CollectionPoint,
@@ -69,6 +70,8 @@ export default function VolunteerPage({ view }: { view: 'find' | 'deliveries' })
   const [reasons, setReasons] = useState<Record<string, string>>({})
   const [releasingId, setReleasingId] = useState<string | null>(null)
   const [filter, setFilter] = useState<'active' | 'completed'>('active')
+  const [sharingLocation, setSharingLocation] = useState(false)
+  const [shareNote, setShareNote] = useState('')
   const location = useLocation()
   const { coords } = location
   // One key per bundle+request pair: retrying the same tap can never create a second claim.
@@ -156,7 +159,39 @@ export default function VolunteerPage({ view }: { view: 'find' | 'deliveries' })
   }
 
   const active = claims.filter((c) => ['CLAIMED', 'PICKED_UP', 'NEEDS_ATTENTION'].includes(c.status))
+  const liveTrackClaim = claims.find((c) => c.status === 'CLAIMED' || c.status === 'PICKED_UP')
   const past = claims.filter((c) => c.status === 'DELIVERED' || c.status === 'RELEASED')
+
+  const pushLiveLocation = useCallback(() => {
+    if (!sharingLocation || !liveTrackClaim || typeof navigator === 'undefined' || !navigator.geolocation) {
+      return
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        void shareClaimLocation(liveTrackClaim.claim_id, pos.coords.latitude, pos.coords.longitude)
+          .then(() => {
+            setShareNote(`Shared at ${new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })} IST (foreground only).`)
+          })
+          .catch((err) => {
+            if (err instanceof ApiClientError && err.status === 429) return
+            setShareNote('Could not send location right now.')
+          })
+      },
+      () => {
+        setSharingLocation(false)
+        setShareNote('Location permission denied; sharing stopped.')
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 15000 },
+    )
+  }, [sharingLocation, liveTrackClaim])
+
+  useEffect(() => {
+    if (sharingLocation && liveTrackClaim) {
+      pushLiveLocation()
+    }
+  }, [sharingLocation, liveTrackClaim, pushLiveLocation])
+
+  usePolling(pushLiveLocation, 20000)
   const shownClaims = filter === 'active' ? active : past
   const pointById = (id: string) => points.find((p) => p.point_id === id)
   const shelterById = (id: string) => shelters.find((s) => s.shelter_id === id)
@@ -226,6 +261,30 @@ export default function VolunteerPage({ view }: { view: 'find' | 'deliveries' })
               </button>
             </div>
           </div>
+
+          {liveTrackClaim && (
+            <div className="review-box">
+              <div className="row-between">
+                <div>
+                  <strong>Share my location (opt-in)</strong>
+                  <div className="muted small">
+                    Shares your position every 20s only while this delivery is active and the app stays open.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={sharingLocation ? 'primary' : ''}
+                  onClick={() => {
+                    setShareNote('')
+                    setSharingLocation((v) => !v)
+                  }}
+                >
+                  {sharingLocation ? 'Stop sharing' : 'Share my location'}
+                </button>
+              </div>
+              {shareNote && <span className="small muted">{shareNote}</span>}
+            </div>
+          )}
 
           {!claimsLoaded ? (
             <p className="muted">Loading your deliveries...</p>

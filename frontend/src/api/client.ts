@@ -281,3 +281,56 @@ export const getInventory = (pointId?: string) =>
   apiFetch<{ items: InventoryRow[]; events: StockEvent[] }>(
     `/inventory${pointId ? `?point_id=${encodeURIComponent(pointId)}` : ''}`,
   )
+
+export type MapPoint = {
+  point_id: string
+  name: string
+  address: string
+  city: string
+  lat: number
+  lng: number
+  available_units: number
+  breakdown: Record<string, number>
+}
+
+export type MapShelter = {
+  shelter_id: string
+  name: string
+  address: string
+  city: string
+  lat: number
+  lng: number
+  tonight_min_c: number | null
+  shortfall: number
+  items_needed: Record<string, number>
+  urgency_color: 'red' | 'amber' | 'green'
+}
+
+export type MapVolunteer = {
+  claim_id: string
+  shelter_id: string
+  shelter_name: string
+  point_id: string
+  point_name: string
+  item_type: ItemType
+  quantity: number
+  status: ClaimStatus
+  lat: number
+  lng: number
+  updated_at: string
+  age_seconds: number
+}
+
+export type MapData = {
+  points: MapPoint[]
+  shelters: MapShelter[]
+  volunteers: MapVolunteer[]
+}
+
+export const getMapData = () => apiFetch<MapData>('/map')
+
+export const shareClaimLocation = (claimId: string, lat: number, lng: number) =>
+  apiFetch<null>(`/claims/${encodeURIComponent(claimId)}/location`, {
+    method: 'POST',
+    body: JSON.stringify({ lat, lng }),
+  })
