@@ -220,9 +220,13 @@ Single source of truth for status. Update this table and the phase's own note wh
 | P7 Reroute and alerts | Verified | 20 Dec | Live Stream + `RerouteFunction`: (1) `CLAIMED` released + `RELEASED` notif; (2) `PICKED_UP` moved to `sh_02` + `REROUTE` notif + ack; (3) `NEEDS_ATTENTION` + SNS alert + coordinator release; (4) duplicate event replay returned 0 moves | Confirm SNS alert email received in Shivam's inbox |
 | P8 Station inventory | Verified | 20 Dec | Live `Inventory` + `StockEvents` tables, atomic moves on receive/claim/pickup/deliver/release/return, `GET /inventory` (history coordinator-only), `rebuild_inventory.py` (6 entries), `is_demo` isolation confirmed under 50-attempt stress, 110 unit tests pass | None |
 | P9 Live map | Verified | 20 Dec | `VolunteerLocations` (10m TTL, <=2m read window), `MapKey` (`aashray-map` referer-restricted, 160-layer style verified), `GET /map` (red/amber/green shelters, role-filtered volunteers), `POST /claims/{id}/location` (204/403/409/429 + delete on deliver/release), MapLibre + list UI | None |
-| P10 to P16 | In progress | 20 Dec | `geo-routes` `CalculateRouteMatrix` verified in `ap-south-1` | Tonight's Plan, On your way, Fairness, Hardening, Video |
+| P10 Road routing and Tonight's Plan | Verified | 20 Dec | Real `geo-routes` (`estimated=false`), `TravelTimes` 6h TTL cache (6 pairs), `GET /plan?trips=6` (5 trips, 55 units), baseline comparison, 117 unit tests pass | None |
+| P11 On your way | Verified | 20 Dec | Live `POST /plan/on-route` (5 matches <=10 min detour, Mumbai route excluded, shelter 403), `OnYourWayPage.tsx` | None |
+| P12 Fairness boost | Verified | 20 Dec | Live deliver updates `Shelters.last_served_date` (IST `2026-12-20`), `days_skipped` +20%/day (+60% cap), gap explanations | None |
+| P13 to P14 Optional extensions | Deferred | 20 Dec | Optional scope skipped under P0 Bedrock `NOT_AUTHORIZED` / deadline | P13 voice/Bedrock summary, P14 expiry/photo (optional) |
+| P15 to P16 Hardening and submission | In progress | 20 Dec | `rebuild_inventory.py` clean (`6` entries) | Security/throttling/alarm hardening, `README.md`, `AI_TOOLS.md`, video |
 
-Verified tags on `main`: `p5-done`, `p7-done`, `p8-done`, `p9-done`. Tag a phase only after its row reads **Verified**.
+Verified tags on `main`: `p5-done`, `p7-done`, `p8-done`, `p9-done`, `p10-done`, `p11-done`, `p12-done`. Tag a phase only after its row reads **Verified**.
 
 ## 2.2 Checkpoints
 
