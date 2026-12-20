@@ -596,6 +596,30 @@ Resources:
             Path: /matches
             Method: GET
 
+  ParseFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/functions/parse/
+      Handler: app.handler
+      Layers: [!Ref CommonLayer]
+      MemorySize: 256
+      Timeout: 5
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref Users
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !GetAtt Users.Arn
+      Events:
+        ParseRequest:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /requests/parse
+            Method: POST
+
   WeatherFunction:
     Type: AWS::Serverless::Function
     Properties:

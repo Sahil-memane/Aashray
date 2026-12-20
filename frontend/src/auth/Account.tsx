@@ -2,9 +2,11 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Amplify } from 'aws-amplify'
 import { confirmSignUp, resendSignUpCode, signIn, signOut, signUp } from 'aws-amplify/auth'
 import { HashRouter } from 'react-router-dom'
-import { ArrowRight, Eye, EyeOff, HouseHeart, Package, Route } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { getProfile, type Profile } from '../api/client'
 import Brand from '../components/Brand'
+import CodeBoxes from '../components/CodeBoxes'
+import { Spinner } from '../components/ui'
 import Workspace from '../components/Workspace'
 import './account.css'
 
@@ -27,6 +29,8 @@ export default function Account() {
   const [showPassword, setShowPassword] = useState(false)
   const [email, setEmail] = useState('')
   const [message, setMessage] = useState('')
+  const [code, setCode] = useState('')
+  const [booting, setBooting] = useState(true)
   const [sessionError, setSessionError] = useState(false)
 
   async function restore() {
@@ -40,6 +44,7 @@ export default function Account() {
       setMessage(err instanceof Error ? err.message : 'Unable to load your account.')
     } finally {
       setBusy(false)
+      setBooting(false)
     }
   }
 
@@ -130,51 +135,68 @@ export default function Account() {
   const busyLabel =
     step === 'signIn' ? 'Signing in...' : step === 'signUp' ? 'Creating account...' : 'Confirming...'
 
+  if (booting) {
+    return (
+      <div className="entry-boot" role="status" aria-live="polite">
+        <Spinner label="Loading Aashray" />
+        <p>Loading Aashray...</p>
+      </div>
+    )
+  }
+
+  const steps = [
+    ['Collection point', 'Donated blankets and warm clothes wait in bundles.'],
+    ['Volunteer pickup', 'A volunteer claims one bundle for one delivery.'],
+    ['Shelter handoff', 'The caretaker confirms receipt with a code.'],
+  ]
+
   return (
     <div className="entry">
-      <header className="mast">
-        <Brand />
-      </header>
-      <main className="entry-layout">
-        <aside className="journey" aria-label="How deliveries work">
-          <div className="journey-heading">
-            <HouseHeart aria-hidden="true" />
-            <h2>
-              Winter relief
-              <br />
-              coordination
-            </h2>
+      <aside className="journey" aria-label="How deliveries work">
+        <svg className="journey-flake" viewBox="0 0 200 200" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="9" strokeLinecap="round">
+          <path d="M100 10v180M22 55l156 90M22 145l156-90M100 10l-22 22M100 10l22 22M100 190l-22-22M100 190l22-22" />
+        </svg>
+        <div className="journey-top">
+          <div className="brand">
+            <span className="brand-mark">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8" /><path d="M5 10v10h14V10" /><circle cx="12" cy="14.5" r="2" fill="currentColor" /></svg>
+            </span>
+            <span>
+              Aashray
+              <small lang="hi">आश्रय</small>
+            </span>
           </div>
+          <span className="pill">Winter relief coordination</span>
+          <h2>
+            Warmth to the shelters that need it <em>tonight.</em>
+          </h2>
+          <p>Donated blankets and jackets ride along on trips volunteers are already making. One bundle, one volunteer, never two.</p>
+        </div>
+        <div className="journey-steps">
+          <h3>How deliveries work</h3>
           <ol>
-            <li>
-              <Package aria-hidden="true" />
-              <div>
-                <strong>Collection point</strong>
-                <span>Donated blankets and warm clothing</span>
-              </div>
-            </li>
-            <li>
-              <Route aria-hidden="true" />
-              <div>
-                <strong>Volunteer pickup</strong>
-                <span>A bundle claimed for one delivery</span>
-              </div>
-            </li>
-            <li>
-              <HouseHeart aria-hidden="true" />
-              <div>
-                <strong>Shelter handoff</strong>
-                <span>Receipt confirmed by the caretaker</span>
-              </div>
-            </li>
+            {steps.map(([title, text], i) => (
+              <li key={title} className={i === 2 ? 'last' : undefined}>
+                <span className="step-no">{i + 1}</span>
+                <div>
+                  <strong>{title}</strong>
+                  <span>{text}</span>
+                </div>
+              </li>
+            ))}
           </ol>
-        </aside>
-        <section className="entry-form">
+        </div>
+      </aside>
+      <main className="entry-form">
+        <div className="entry-card">
+          <div className="entry-brand-mobile">
+            <Brand />
+          </div>
           {sessionError ? (
-            <div className="panel-stack">
+            <div className="stack">
               <h1>Account unavailable</h1>
               <p className="muted">We could not load your profile right now.</p>
-              <div className="inline-edit">
+              <div className="btn-row">
                 <button type="button" className="primary" disabled={busy} onClick={restore}>
                   Retry account lookup
                 </button>
@@ -185,36 +207,45 @@ export default function Account() {
             </div>
           ) : (
             <>
-              <h1>{step === 'signIn' ? 'Sign in to Aashray' : titles[step]}</h1>
+              {step !== 'confirm' && (
+                <div className="tabs-seg" role="tablist" aria-label="Sign in or sign up">
+                  <button type="button" role="tab" aria-selected={step === 'signIn'} disabled={busy} onClick={() => { setStep('signIn'); setMessage('') }}>
+                    Sign in
+                  </button>
+                  <button type="button" role="tab" aria-selected={step === 'signUp'} disabled={busy} onClick={() => { setStep('signUp'); setMessage('') }}>
+                    Volunteer sign-up
+                  </button>
+                </div>
+              )}
+              <h1>{step === 'signIn' ? 'Welcome back' : step === 'signUp' ? 'Create your account' : 'Check your email'}</h1>
               <p className="intro">
                 {step === 'signIn'
-                  ? 'Access your relief coordination workspace.'
+                  ? 'Sign in to your relief workspace. Coordinators, caretakers and volunteers all start here.'
                   : step === 'signUp'
-                    ? 'New accounts start as volunteers. A coordinator can link you to a shelter.'
-                    : `Enter the confirmation code sent to ${email.trim() || 'your email'}.`}
+                    ? 'New accounts start as volunteers. A coordinator can link you to a shelter later.'
+                    : `Enter the 6-digit code we sent to ${email.trim() || 'your email'}. Check your spam folder if it does not arrive.`}
               </p>
+              {message && (
+                <p role="status" className={step === 'signIn' && message.startsWith('Email confirmed') ? 'entry-note ok' : 'entry-note'}>
+                  {message}
+                </p>
+              )}
               <form key={step} onSubmit={submit}>
                 {step === 'signUp' && (
                   <label>
-                    Name
+                    Full name
                     <input name="name" minLength={2} maxLength={60} required autoComplete="name" />
                   </label>
                 )}
                 <label>
                   Email
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    autoComplete="username"
-                  />
+                  <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
                 </label>
                 {step === 'confirm' ? (
-                  <label>
-                    Confirmation code
-                    <input name="code" required autoComplete="one-time-code" />
-                  </label>
+                  <div className="field">
+                    <span className="label-text">Confirmation code</span>
+                    <CodeBoxes value={code} onChange={setCode} label="Confirmation code" name="code" autoFocus />
+                  </div>
                 ) : (
                   <label>
                     Password
@@ -225,48 +256,55 @@ export default function Account() {
                         required
                         autoComplete={step === 'signUp' ? 'new-password' : 'current-password'}
                       />
-                      <button
-                        type="button"
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        onClick={() => setShowPassword(!showPassword)}
-                      >
+                      <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(!showPassword)}>
                         {showPassword ? <EyeOff /> : <Eye />}
                       </button>
                     </span>
                   </label>
                 )}
-                <button className="primary" disabled={busy}>
-                  {busy ? busyLabel : titles[step]} <ArrowRight aria-hidden="true" />
+                <button className="primary wide" disabled={busy || (step === 'confirm' && code.length < 6)}>
+                  {busy ? (
+                    <>
+                      <Spinner small label="Working" /> {busyLabel}
+                    </>
+                  ) : (
+                    <>
+                      {titles[step]} <ArrowRight aria-hidden="true" />
+                    </>
+                  )}
                 </button>
               </form>
-              {step === 'confirm' && (
-                <button type="button" disabled={busy} onClick={resend}>
-                  Resend code
-                </button>
+              {step === 'confirm' ? (
+                <div className="btn-row center">
+                  <button type="button" className="link" disabled={busy} onClick={resend}>
+                    Resend code
+                  </button>
+                  <button type="button" className="link" disabled={busy} onClick={() => { setStep('signIn'); setMessage('') }}>
+                    Back to sign in
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="divider">
+                    <span>{step === 'signIn' ? 'New here?' : 'Already registered?'}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="wide"
+                    disabled={busy}
+                    onClick={() => {
+                      setStep(step === 'signIn' ? 'signUp' : 'signIn')
+                      setMessage('')
+                    }}
+                  >
+                    {step === 'signIn' ? 'Create a volunteer account' : 'Sign in instead'}
+                  </button>
+                  <p className="foot small">Shelter caretakers and coordinators get access from a coordinator.</p>
+                </>
               )}
-              <button
-                type="button"
-                className="secondary-link"
-                disabled={busy}
-                onClick={() => {
-                  setStep(step === 'signIn' ? 'signUp' : 'signIn')
-                  setMessage('')
-                }}
-              >
-                {step === 'signIn'
-                  ? 'Create a volunteer account'
-                  : step === 'signUp'
-                    ? 'Already have an account? Sign in'
-                    : 'Back to sign in'}
-              </button>
             </>
           )}
-          {message && (
-            <p role="status" className="banner">
-              {message}
-            </p>
-          )}
-        </section>
+        </div>
       </main>
     </div>
   )

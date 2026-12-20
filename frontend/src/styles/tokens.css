@@ -1,0 +1,74 @@
+/* Aashray design tokens — "Warm wool, cold night"
+   Drop into the app's global stylesheet and reference only these variables.
+   Every text/background pair listed in CLAUDE_CODE_UI_SPEC.md passes WCAG AA. */
+
+:root {
+  /* Brand */
+  --pine-900: #0B3B2E;   /* side rail, heroes, dark panels */
+  --pine-800: #13503E;   /* rail hover, user card, buttons on dark */
+  --pine-700: #0E5A43;   /* PRIMARY action, links, focus of "done" */
+  --pine-600: #2C6B57;   /* lines and borders on dark */
+  --pine-300: #9DBDAF;   /* muted text on dark */
+  --pine-200: #C8DBD2;   /* body text on dark */
+  --pine-50:  #E7F1EC;   /* selected nav item, tints */
+
+  --marigold-500: #E8892B; /* ACCENT: best match, badges, "the one thing to do", step 3 */
+  --marigold-400: #F2A65A; /* accent text on dark */
+  --marigold-800: #A8530F; /* accent text on light tint */
+  --marigold-50:  #FDF0E1; /* accent tint (Picked up, on the way) */
+  --on-marigold:  #1F1305; /* text on marigold buttons */
+
+  /* Neutrals */
+  --wool:     #F6F4EE;  /* page background */
+  --wool-2:   #FBFAF6;  /* top bar, table header */
+  --surface:  #FFFFFF;  /* cards */
+  --line:     #E3DED3;  /* card borders */
+  --line-2:   #EEEAE1;  /* row dividers */
+  --line-input: #D4CEC1;/* inputs, secondary buttons */
+  --track:    #ECE8DE;  /* progress track, skeleton */
+  --chip-neutral: #F0EEE7;
+  --ink:      #15211C;  /* text */
+  --ink-2:    #3E4A44;  /* secondary text */
+  --slate:    #5B6660;  /* muted text (min 4.5:1 on white) */
+
+  /* Status (text on tint) */
+  --urgent: #B42318;     --urgent-ink: #7A1A12;  --urgent-bg: #FEE4E2;
+  --attention: #92400E;  --attention-ink: #713F12; --attention-bg: #FEF3C7; --attention-solid: #B45309;
+  --success: #166534;    --success-ink: #14532D; --success-bg: #DCFCE7; --success-solid: #15803D;
+  --info: #1D4ED8;       --info-ink: #1E3A8A;    --info-bg: #E8EFFD;
+  --neutral-status: #4B5550; --neutral-status-bg: #EEEDE8;
+
+  /* Temperature (never colour alone — always show °C + word) */
+  --temp-very-cold-bg: #1E3A8A; --temp-very-cold-fg: #FFFFFF; /* < 5°C  */
+  --temp-cold-bg: #DBE7FB;      --temp-cold-fg: #1E40AF;      /* 5–10°C [NEEDS VERIFICATION: match backend thresholds] */
+  --temp-cool-bg: #DDF1EF;      --temp-cool-fg: #0F5F59;      /* 10–15°C */
+
+  /* Type */
+  --font-display: 'Bricolage Grotesque', Inter, system-ui, sans-serif;
+  --font-body: Inter, system-ui, sans-serif;
+  --font-deva: 'Noto Sans Devanagari', Inter, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --fs-display: 48px; --fs-h1: 34px; --fs-h1-mobile: 28px;
+  --fs-h2: 22px; --fs-h3: 20px; --fs-card-title: 17px;
+  --fs-body: 15px; --fs-small: 14px; --fs-caption: 13px; --fs-label: 12px;
+
+  /* Shape & space */
+  --r-sm: 10px; --r-md: 12px; --r-lg: 16px; --r-xl: 20px; --r-sheet: 24px; --r-pill: 999px;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px;
+  --space-6: 24px; --space-8: 32px; --space-10: 40px;
+  --touch: 44px;   /* minimum hit area */
+  --btn-h: 48px;   /* default button */
+  --btn-h-lg: 54px;/* primary sticky actions */
+  --rail-w: 256px; --topbar-h: 64px; --topbar-h-mobile: 60px; --bottomnav-h: 64px;
+
+  --shadow-sm: 0 1px 2px rgba(0,0,0,.08);
+  --scrim: rgba(12,20,17,.55);
+  --focus-ring: 0 0 0 3px var(--marigold-500);
+}
+
+:focus-visible { outline: 3px solid var(--marigold-500); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

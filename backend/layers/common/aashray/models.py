@@ -36,6 +36,10 @@ class CreateRequestBody(StrictModel):
     note: str | None = Field(default=None, max_length=200)
 
 
+class ParseRequestBody(StrictModel):
+    text: str = Field(min_length=1, max_length=500)
+
+
 class CreateClaimBody(StrictModel):
     bundle_id: str = Field(min_length=1, max_length=64)
     request_id: str = Field(min_length=1, max_length=64)

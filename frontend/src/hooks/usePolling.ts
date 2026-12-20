@@ -9,6 +9,7 @@ export function usePolling(callback: () => void | Promise<void>, intervalMs = 50
   })
 
   useEffect(() => {
+    if (intervalMs <= 0) return // 0 means "do not poll"
     let timer: number | undefined
     const tick = () => void latest.current()
     const stop = () => {

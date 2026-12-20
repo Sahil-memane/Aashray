@@ -218,7 +218,8 @@ Single source of truth for status. Update this table and the phase's own note wh
 | P5 Delivery and role screens | Deployed; manually tested | 20 Dec | Live deploy; Shivam ran claim, pickup, wrong code, delivery on localhost and reported it working | Two-phone run (Checkpoint A) not done; tag `p5-done` only after it |
 | P6 Weather and matching | Deployed; manually tested | 20 Dec | Weather invoked once: updated 3, failed 0; stored lows 16.8 to 17.6 C; `/matches` returns 401 without token | Real lows are above 16 C, so urgency is at the floor everywhere and cold priority will not show; see demo-data note |
 | P7 Reroute and alerts | Deployed; partly tested | 20 Dec | Stream mapping and DLQ deployed; SNS email subscription confirmed (active); Shivam reported the reroute check working | All four reroute cases and the notification were not itemised; Checkpoint B needs the P4 Break it numbers recorded |
-| P8 to P16 | Not started | 20 Dec | None | Everything |
+| P13 request parser (rule-based fallback) | In code (not deployed) | 20 Dec | 160 unit tests pass (54 new); 24 pre-written sentences all parse correctly; `sam validate` and `sam build --use-container` pass; frontend builds | Deploy; try it signed in as the shelter; a real-model parser is still blocked (Bedrock quotas are 0). Limits: English "teen" reads as 3, English "do" before an item reads as 2. The sentence set and the rules have the same author, so 24 of 24 is not an independent score |
+| P8 to P12, P14 to P16 | Not started | 20 Dec | None | Everything |
 
 No phase tags (`pN-done`) exist yet. Tag a phase only after its row reads **Verified**.
 

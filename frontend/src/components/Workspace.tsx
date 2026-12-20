@@ -1,193 +1,218 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, Navigate, useLocation } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import {
   Bell,
   Boxes,
   Building2,
   ClipboardList,
-  Copy,
   FlaskConical,
   Home,
   LayoutDashboard,
-  LogOut,
   Menu,
   Navigation,
   Package,
+  Truck,
   UserRound,
-  X,
   type LucideIcon,
 } from 'lucide-react'
-import { getNotifications, type Profile } from '../api/client'
-import { usePolling } from '../hooks/usePolling'
-import VolunteerPage from '../pages/volunteer/VolunteerPage'
-import ShelterPage from '../pages/shelter/ShelterPage'
-import CoordinatorPage from '../pages/coordinator/CoordinatorPage'
-import NotificationBanner from './NotificationBanner'
+import type { Profile, Role } from '../api/client'
+import { useAppData } from '../hooks/appData'
+import { homePath, roleTitle } from '../lib/routes'
+import AccountPage from '../pages/shared/AccountPage'
+import AlertsPage from '../pages/shared/AlertsPage'
+import DeliveriesPage from '../pages/shared/DeliveriesPage'
+import DeliveryDetailPage from '../pages/shared/DeliveryDetailPage'
+import RequestDetailPage from '../pages/shared/RequestDetailPage'
+import RequestEditor from '../pages/shared/RequestEditor'
+import RequestsPage from '../pages/shared/RequestsPage'
+import BreakIt from '../pages/coordinator/BreakIt'
+import Overview from '../pages/coordinator/Overview'
+import Places from '../pages/coordinator/Places'
+import Stock from '../pages/coordinator/Stock'
+import ShelterHome from '../pages/shelter/ShelterHome'
+import FindDeliveries from '../pages/volunteer/FindDeliveries'
+import MatchReview from '../pages/volunteer/MatchReview'
+import AppDataProvider from './AppDataProvider'
 import Brand from './Brand'
+import ErrorBoundary from './ErrorBoundary'
+import { EmptyState, OfflineBanner, Sheet } from './ui'
 
-type Screen = { path: string; title: string; icon: LucideIcon; content: ReactNode }
-const roles = { VOLUNTEER: 'Volunteer', SHELTER: 'Shelter caretaker', COORDINATOR: 'Coordinator' }
+type NavItem = { suffix: string; label: string; icon: LucideIcon; end?: boolean; alerts?: boolean }
 
-export default function Workspace({ profile, logout }: { profile: Profile; logout: () => Promise<void> }) {
-  const { pathname } = useLocation()
-  const menu = useRef<HTMLDialogElement>(null)
-  const [copyMessage, setCopyMessage] = useState('')
-  const [unread, setUnread] = useState(0)
-  const home = '/' + profile.role.toLowerCase()
+/** Order matters: the first three also fill the phone's bottom bar, the rest live under More. */
+const NAV: Record<Role, NavItem[]> = {
+  VOLUNTEER: [
+    { suffix: '', label: 'Find deliveries', icon: Navigation, end: true },
+    { suffix: '/deliveries', label: 'My deliveries', icon: Package },
+    { suffix: '/alerts', label: 'Alerts', icon: Bell, alerts: true },
+    { suffix: '/account', label: 'Account', icon: UserRound },
+  ],
+  SHELTER: [
+    { suffix: '', label: 'My shelter', icon: Home, end: true },
+    { suffix: '/requests', label: 'Requests', icon: ClipboardList },
+    { suffix: '/incoming', label: 'Incoming', icon: Package },
+    { suffix: '/alerts', label: 'Alerts', icon: Bell, alerts: true },
+    { suffix: '/account', label: 'Account', icon: UserRound },
+  ],
+  COORDINATOR: [
+    { suffix: '', label: 'Overview', icon: LayoutDashboard, end: true },
+    { suffix: '/stock', label: 'Stock', icon: Boxes },
+    { suffix: '/requests', label: 'Requests', icon: ClipboardList },
+    { suffix: '/deliveries', label: 'Deliveries', icon: Truck },
+    { suffix: '/places', label: 'Places & access', icon: Building2 },
+    { suffix: '/break-it', label: 'Break it', icon: FlaskConical },
+    { suffix: '/alerts', label: 'Alerts', icon: Bell, alerts: true },
+    { suffix: '/account', label: 'Account', icon: UserRound },
+  ],
+}
 
-  const refreshUnread = useCallback(async () => {
-    try {
-      const items = await getNotifications()
-      setUnread(items.filter((n) => !n.read).length)
-    } catch {
-      // keep last known badge count
-    }
-  }, [])
+function initials(name: string): string {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?'
+}
 
-  useEffect(() => {
-    void refreshUnread()
-  }, [refreshUnread])
-  usePolling(refreshUnread, 5000)
-
-  const screen = (suffix: string, title: string, icon: LucideIcon, content: ReactNode): Screen => ({
-    path: home + suffix,
-    title,
-    icon,
-    content,
-  })
-
-  const screens: Screen[] =
-    profile.role === 'VOLUNTEER'
-      ? [
-          screen('', 'Find deliveries', Navigation, <VolunteerPage view="find" />),
-          screen('/deliveries', 'My deliveries', Package, <VolunteerPage view="deliveries" />),
-        ]
-      : profile.role === 'SHELTER'
-        ? [
-            screen('', 'My shelter', Home, <ShelterPage profile={profile} view="home" />),
-            screen('/requests', 'Requests', ClipboardList, <ShelterPage profile={profile} view="requests" />),
-            screen('/incoming', 'Incoming', Package, <ShelterPage profile={profile} view="incoming" />),
-          ]
-        : [
-            screen('', 'Overview', LayoutDashboard, <CoordinatorPage tab="exceptions" />),
-            screen('/stock', 'Stock', Boxes, <CoordinatorPage tab="stock" />),
-            screen('/requests', 'Requests', ClipboardList, <CoordinatorPage tab="requests" />),
-            screen('/places', 'Places & access', Building2, <CoordinatorPage tab="places" />),
-            screen('/break-it', 'Break it', FlaskConical, <CoordinatorPage tab="break" />),
-          ]
-
-  screens.push(
-    screen('/alerts', 'Alerts', Bell, <NotificationBanner inbox onCountChange={setUnread} />),
-    screen(
-      '/account',
-      'Account',
-      UserRound,
-      <section className="card">
-        <h2>{profile.name}</h2>
-        <p>
-          {roles[profile.role]}
-          {profile.shelter_id && ' · ' + profile.shelter_id}
-        </p>
-        <p className="muted">User ID: {profile.user_id}</p>
-        <div className="inline-edit">
-          <button
-            type="button"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(profile.user_id)
-                setCopyMessage('User ID copied.')
-              } catch {
-                setCopyMessage('Select the user ID above to copy it.')
-              }
-            }}
-          >
-            <Copy aria-hidden="true" /> Copy my user ID
-          </button>
-          <button type="button" onClick={logout}>
-            <LogOut aria-hidden="true" /> Sign out
-          </button>
-        </div>
-        {copyMessage && <p role="status">{copyMessage}</p>}
-      </section>,
-    ),
+function NotFound() {
+  const { profile } = useAppData()
+  return (
+    <div className="page">
+      <EmptyState
+        title="This page belongs to another role or does not exist"
+        text="Use the menu to open a page for your role."
+        action={
+          <Link className="action-link" to={homePath(profile.role)}>
+            Go to my home
+          </Link>
+        }
+      />
+    </div>
   )
+}
 
-  const current =
-    screens.find((s) => s.path === pathname) ??
-    (profile.role === 'SHELTER' && pathname === home + '/new'
-      ? screen('/new', 'Request supplies', ClipboardList, <ShelterPage profile={profile} view="new" />)
-      : null)
+function RoleRoutes({ role, logout }: { role: Role; logout: () => Promise<void> }) {
+  const home = homePath(role)
+  return (
+    <Routes>
+      <Route path="/" element={<Navigate replace to={home} />} />
+      <Route path={`${home}/alerts`} element={<AlertsPage />} />
+      <Route path={`${home}/account`} element={<AccountPage logout={logout} />} />
+      {role === 'VOLUNTEER' && (
+        <>
+          <Route path={home} element={<FindDeliveries />} />
+          <Route path={`${home}/matches/:bundleId/:requestId`} element={<MatchReview />} />
+          <Route path={`${home}/deliveries`} element={<DeliveriesPage />} />
+          <Route path={`${home}/deliveries/:claimId`} element={<DeliveryDetailPage />} />
+        </>
+      )}
+      {role === 'SHELTER' && (
+        <>
+          <Route path={home} element={<ShelterHome />} />
+          <Route path={`${home}/requests`} element={<RequestsPage />} />
+          <Route path={`${home}/requests/new`} element={<RequestEditor mode="new" />} />
+          <Route path={`${home}/requests/:requestId`} element={<RequestDetailPage />} />
+          <Route path={`${home}/requests/:requestId/edit`} element={<RequestEditor mode="edit" />} />
+          <Route path={`${home}/incoming`} element={<DeliveriesPage />} />
+          <Route path={`${home}/incoming/:claimId`} element={<DeliveryDetailPage />} />
+        </>
+      )}
+      {role === 'COORDINATOR' && (
+        <>
+          <Route path={home} element={<Overview />} />
+          <Route path={`${home}/stock`} element={<Stock />} />
+          <Route path={`${home}/requests`} element={<RequestsPage />} />
+          <Route path={`${home}/requests/new`} element={<RequestEditor mode="new" />} />
+          <Route path={`${home}/requests/:requestId`} element={<RequestDetailPage />} />
+          <Route path={`${home}/requests/:requestId/edit`} element={<RequestEditor mode="edit" />} />
+          <Route path={`${home}/deliveries`} element={<DeliveriesPage />} />
+          <Route path={`${home}/deliveries/:claimId`} element={<DeliveryDetailPage />} />
+          <Route path={`${home}/places`} element={<Places />} />
+          <Route path={`${home}/break-it`} element={<BreakIt />} />
+        </>
+      )}
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+  )
+}
 
-  if (pathname === '/') return <Navigate replace to={home} />
+function Shell({ logout }: { logout: () => Promise<void> }) {
+  const { profile, notifications, shelterName } = useAppData()
+  const { pathname } = useLocation()
+  const [more, setMore] = useState(false)
+  const home = homePath(profile.role)
+  const items = NAV[profile.role]
+  const unread = notifications.filter((n) => !n.read).length
 
-  const nav = (s: Screen) => (
-    <Link
-      key={s.path}
-      to={s.path}
-      aria-current={current?.path === s.path ? 'page' : undefined}
-      onClick={() => menu.current?.close()}
-    >
-      <s.icon aria-hidden="true" />
-      {s.title}
-    </Link>
+  // A new page starts at the top. (Filters live in the query string and do not move the page.)
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
+
+  const link = (item: NavItem, onNavigate?: () => void) => (
+    <NavLink key={item.suffix} className="nav-link" to={home + item.suffix} end={item.end} onClick={onNavigate}>
+      <item.icon aria-hidden="true" />
+      {item.label}
+      {item.alerts && unread > 0 && (
+        <span className="nav-count" aria-label={`${unread} unread`}>
+          {unread > 99 ? '99+' : unread}
+        </span>
+      )}
+    </NavLink>
   )
 
   return (
     <div className="workspace">
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
       <aside className="rail">
         <Brand />
-        <nav aria-label="Workspace">{screens.map(nav)}</nav>
+        <nav aria-label="Workspace">{items.map((item) => link(item))}</nav>
         <div className="rail-user">
-          <UserRound aria-hidden="true" />
+          <span className="avatar" aria-hidden="true">{initials(profile.name)}</span>
           <div>
             <strong>{profile.name}</strong>
-            <small>{roles[profile.role]}</small>
+            <small>{roleTitle[profile.role]}{profile.shelter_id ? ` · ${shelterName(profile.shelter_id)}` : ''}</small>
           </div>
         </div>
       </aside>
       <div className="workspace-main">
         <header className="workspace-head">
-          <span className="desktop-role">{roles[profile.role]} workspace</span>
+          <span className="desktop-role">{roleTitle[profile.role]} workspace</span>
           <div className="mobile-brand">
             <Brand />
           </div>
           <Link
             className="icon-button"
             aria-label={unread > 0 ? `Open alerts (${unread} unread)` : 'Open alerts'}
-            to={home + '/alerts'}
+            to={`${home}/alerts`}
           >
             <Bell aria-hidden="true" />
             {unread > 0 && <span className="bell-count">{unread > 99 ? '99+' : unread}</span>}
           </Link>
         </header>
-        <main className="content">
-          <h1>{current?.title ?? 'Page unavailable'}</h1>
-          {current?.content ?? (
-            <section className="card">
-              <p className="muted">This page belongs to another role or has not shipped yet.</p>
-              <Link className="action-link" to={home}>
-                Go to my home
-              </Link>
-            </section>
-          )}
+        <OfflineBanner />
+        <main className="content" id="main" tabIndex={-1}>
+          <ErrorBoundary key={pathname}>
+            <RoleRoutes role={profile.role} logout={logout} />
+          </ErrorBoundary>
         </main>
       </div>
       <nav className="bottom-nav" aria-label="Mobile workspace">
-        {screens.slice(0, 3).map(nav)}
-        <button type="button" onClick={() => menu.current?.showModal()}>
+        {items.slice(0, 3).map((item) => link(item))}
+        <button type="button" onClick={() => setMore(true)}>
           <Menu aria-hidden="true" />
           More
         </button>
       </nav>
-      <dialog ref={menu} className="more-sheet">
-        <div className="row-between">
-          <h2>More</h2>
-          <button type="button" aria-label="Close menu" onClick={() => menu.current?.close()}>
-            <X aria-hidden="true" />
-          </button>
-        </div>
-        <nav>{screens.map(nav)}</nav>
-      </dialog>
+      <Sheet open={more} title="More" onClose={() => setMore(false)}>
+        <nav aria-label="All pages">{items.map((item) => link(item, () => setMore(false)))}</nav>
+      </Sheet>
     </div>
+  )
+}
+
+export default function Workspace({ profile, logout }: { profile: Profile; logout: () => Promise<void> }) {
+  return (
+    <AppDataProvider profile={profile}>
+      <Shell logout={logout} />
+    </AppDataProvider>
   )
 }

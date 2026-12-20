@@ -26,6 +26,7 @@ export type Shelter = {
   lng: number
   active: boolean
   tonight_min_c?: number
+  forecast_updated_at?: string
 }
 
 export type CollectionPoint = {
@@ -150,12 +151,33 @@ export const getRequests = (status = 'OPEN') =>
   apiFetch<{ items: ShelterRequest[] }>(`/requests?status=${encodeURIComponent(status)}`).then(
     (d) => d.items,
   )
+/** Requests in every status, newest first. The API lists one status at a time, and the detail page
+ *  must still find a request that has been fulfilled or cancelled. */
+export const getAllRequests = async () => {
+  const [open, fulfilled, cancelled] = await Promise.all([
+    getRequests('OPEN'),
+    getRequests('FULFILLED'),
+    getRequests('CANCELLED'),
+  ])
+  return [...open, ...fulfilled, ...cancelled].sort((a, b) => b.created_at.localeCompare(a.created_at))
+}
 export const createRequest = (data: {
   shelter_id: string
   item_type: ItemType
   quantity_needed: number
   note?: string
 }) => apiFetch<ShelterRequest>('/requests', { method: 'POST', body: JSON.stringify(data) })
+
+export interface ParsedRequest {
+  items: { item_type: ItemType; quantity: number }[]
+  needs_clarification: string | null
+  assumptions: string[]
+  parser: string
+}
+
+/** Turns a sentence into a draft. Saves nothing: the shelter must confirm and submit it. */
+export const parseRequestText = (text: string) =>
+  apiFetch<ParsedRequest>('/requests/parse', { method: 'POST', body: JSON.stringify({ text }) })
 
 export const updateRequest = (
   requestId: string,
