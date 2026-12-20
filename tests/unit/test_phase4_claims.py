@@ -232,6 +232,11 @@ def test_stress_run_has_one_winner_is_verified_and_stays_hidden(tables):
     assert (result["winners"], result["errors"], result["double_bookings"]) == (1, 0, 0)
     assert result["winners"] + result["rejected"] + result["throttled"] == 60
     assert result["verified"] is True
+    assert len(result["cohort"]) == 10
+    assert result["winner"] is not None and result["winner"]["http_status"] == 201
+    assert result["demo_bundle"]["final_status"] == "CLAIMED"
+    assert result["demo_bundle"]["final_version"] == 2
+    assert result["demo_bundle"]["request_remaining_after"] == 0
     assert tables["users"].get_item(Key={"user_id": "LOCK#demo"}).get("Item") is None  # lock freed
     assert all(b["is_demo"] for b in tables["bundles"].scan()["Items"])
 
