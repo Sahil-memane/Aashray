@@ -371,7 +371,7 @@ export default function DeliveryDetailPage() {
           </button>
         </div>
       )}
-      {(claim.status === 'DELIVERED' || claim.status === 'RELEASED') && (
+      {(claim.status === 'DELIVERED' || claim.status === 'RELEASED' || (isVolunteer && claim.status === 'NEEDS_ATTENTION')) && (
         <div className="action-bar">
           <Link className="action-link ghost" to={back.to}>
             Back to deliveries
@@ -422,47 +422,6 @@ export default function DeliveryDetailPage() {
             <p className="field-error" role="alert">
               That code didn&apos;t match. {triesLeft} {triesLeft === 1 ? 'try' : 'tries'} left before this handoff locks.
             </p>
-          )}
-        </div>
-        {sheetError && <Banner tone="urgent">{sheetError}</Banner>}
-        <div className="btn-row">
-          <ActionButton
-            type="button"
-            className="primary danger"
-            busy={busy}
-            busyLabel="Releasing..."
-            disabled={!online}
-            onClick={() =>
-              void run(
-                () => releaseClaim(claim.claim_id, reason.trim() || (isVolunteer ? undefined : 'Released by coordinator')),
-                'Released. The bundle is available again.',
-              )
-            }
-          >
-            Release delivery
-          </ActionButton>
-          <button type="button" disabled={busy} onClick={closeSheet}>
-            Keep it
-          </button>
-        </div>
-      </Sheet>
-
-      <Sheet open={sheet === 'deliver'} title="Confirm delivery" onClose={closeSheet}>
-        <p className="muted">Ask the caretaker for the 4-digit handoff code.</p>
-        <div className="field">
-          <label htmlFor="handoff-code">Handoff code</label>
-          <input
-            id="handoff-code"
-            className="code-input"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={4}
-            placeholder="0000"
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
-          />
-          {claim.failed_code_attempts > 0 && !locked && (
-            <p className="field-error">{triesLeft} {triesLeft === 1 ? 'try' : 'tries'} left before this delivery locks.</p>
           )}
         </div>
         {sheetError && <Banner tone="urgent">{sheetError}</Banner>}

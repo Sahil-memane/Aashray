@@ -23,23 +23,27 @@ export default function DeliveriesPage() {
   const [params, setParams] = useSearchParams()
   const claims = useResource(() => getClaims(), { pollMs: 5000 })
 
-  const filters: { id: Filter; label: string }[] =
-    profile.role === 'COORDINATOR'
-      ? [
-          { id: 'active', label: 'Active' },
-          { id: 'attention', label: 'Needs attention' },
-          { id: 'completed', label: 'Completed' },
-        ]
-      : [
-          { id: 'active', label: 'Active' },
-          { id: 'completed', label: 'Completed' },
-        ]
+  const sorted = [...(claims.data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))
+  const hasAttention = profile.role === 'COORDINATOR' || sorted.some((c) => c.status === 'NEEDS_ATTENTION')
+  const filters: { id: Filter; label: string }[] = hasAttention
+    ? [
+        { id: 'active', label: 'Active' },
+        { id: 'attention', label: 'Needs attention' },
+        { id: 'completed', label: 'Completed' },
+      ]
+    : [
+        { id: 'active', label: 'Active' },
+        { id: 'completed', label: 'Completed' },
+      ]
   const asked = params.get('f')
   const filter: Filter = filters.some((f) => f.id === asked) ? (asked as Filter) : 'active'
 
   const matches = (claim: Claim, f: Filter) =>
-    f === 'active' ? isActiveClaim(claim.status) : f === 'attention' ? claim.status === 'NEEDS_ATTENTION' : !isActiveClaim(claim.status)
-  const sorted = [...(claims.data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))
+    f === 'active'
+      ? isActiveClaim(claim.status)
+      : f === 'attention'
+        ? claim.status === 'NEEDS_ATTENTION'
+        : claim.status === 'DELIVERED' || claim.status === 'RELEASED'
   const shown = sorted.filter((c) => matches(c, filter))
 
   return (

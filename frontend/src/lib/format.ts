@@ -70,7 +70,7 @@ export function formatClock(ms: number): string {
   return clock.format(ms)
 }
 
-export const ACTIVE_CLAIMS: ClaimStatus[] = ['CLAIMED', 'PICKED_UP', 'NEEDS_ATTENTION']
+export const ACTIVE_CLAIMS: ClaimStatus[] = ['CLAIMED', 'PICKED_UP']
 export const isActiveClaim = (status: ClaimStatus) => ACTIVE_CLAIMS.includes(status)
 
 /** "Very cold" / "Cold" / "Cool": a text label so temperature never relies on colour alone. */
