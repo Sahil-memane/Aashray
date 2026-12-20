@@ -17,7 +17,7 @@ users = db.Table(os.environ["USERS_TABLE"])
 shelters = db.Table(os.environ["SHELTERS_TABLE"])
 roles = ["VOLUNTEER", "SHELTER", "COORDINATOR"]
 passwords = {role: os.environ[f"DEMO_{role}_PASSWORD"] for role in roles}
-shelter_id = os.environ.get("DEMO_SHELTER_ID", "demo-shelter")
+shelter_id = os.environ.get("DEMO_SHELTER_ID", "sh_01")
 try:
     shelters.put_item(Item={"shelter_id": shelter_id, "name": "Aashray Demo Shelter",
         "address": "Demo collection lane", "city": "Mumbai", "lat": Decimal("19.076"),

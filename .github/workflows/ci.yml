@@ -17,7 +17,7 @@ jobs:
       - run: sam validate --lint --region ap-south-1
       - run: sam build
       - run: |
-          pip install -r backend/layers/common/requirements.txt pytest boto3
+          pip install -r requirements-dev.txt
           if ls tests/unit/test_*.py 1> /dev/null 2>&1; then PYTHONPATH=backend/layers/common pytest tests/unit; fi
 
   frontend:

@@ -204,6 +204,24 @@ Times are planning estimates for one developer. Adjust the start to your actual 
 
 P0 to P12 plus the finish block is about 44 hours, and voice, expiry and photos would add 4.5 more. That is very tight for one developer. These times are the plan from the start of the window, so if you are behind, apply the cut order in section 2.3 early.
 
+## 2.1a Progress Tracker
+
+Single source of truth for status. Update this table and the phase's own note whenever a phase changes. Status values: **Not started**, **In code** (written, not proven on the deployed stack), **Verified** (exit criteria met on the deployed stack), **Blocked**.
+
+| Phase | Status | Last updated | What is proven | What is still open |
+|---|---|---|---|---|
+| P0 Accounts and risks | Blocked (partial) | 20 Dec | Free plan, USD 30 budget, Lambda concurrency 10 | Bedrock `NOT_AUTHORIZED`; student verification, organizer email, LocalStack token unconfirmed |
+| P1 Skeleton and CI | In code | 20 Dec | `/health` returns 200 on the deployed API; frontend build passes | Amplify hosting, phone check, CI run result |
+| P2 Auth and authorization | Deployed; manually tested | 20 Dec | Live: authorizer 401 without token; demo users (3) exist in Cognito and the Users table; password reset run; Shivam signed in per role on localhost and reported it working | Exact per-role results not recorded; phone check |
+| P3 Master data and requests | Deployed; manually tested | 20 Dec | Live: 3 shelters, 2 points, 8 bundles, 4 requests seeded; Shivam tested on localhost against the live API and reported it working | Shelter isolation result not recorded; phone check |
+| P4 Claims and Break it | Deployed; manually tested | 20 Dec | Stack `aashray` UPDATE_COMPLETE; `/claims` returns 401 without token; 106 unit tests pass; Shivam ran the live checklist and reported it working | Break it 50/500 numbers (`double_bookings` = 0) were not captured here: record them before tagging |
+| P5 Delivery and role screens | Deployed; manually tested | 20 Dec | Live deploy; Shivam ran claim, pickup, wrong code, delivery on localhost and reported it working | Two-phone run (Checkpoint A) not done; tag `p5-done` only after it |
+| P6 Weather and matching | Deployed; manually tested | 20 Dec | Weather invoked once: updated 3, failed 0; stored lows 16.8 to 17.6 C; `/matches` returns 401 without token | Real lows are above 16 C, so urgency is at the floor everywhere and cold priority will not show; see demo-data note |
+| P7 Reroute and alerts | Deployed; partly tested | 20 Dec | Stream mapping and DLQ deployed; SNS email subscription confirmed (active); Shivam reported the reroute check working | All four reroute cases and the notification were not itemised; Checkpoint B needs the P4 Break it numbers recorded |
+| P8 to P16 | Not started | 20 Dec | None | Everything |
+
+No phase tags (`pN-done`) exist yet. Tag a phase only after its row reads **Verified**.
+
 ## 2.2 Checkpoints
 
 | Checkpoint | When | Must be true | If not |
@@ -432,6 +450,12 @@ def allowed(user, action, kind, ident, attrs=None):
 
 **Exit criteria:** each role sees its own screen. No token gives `401`. Policy unit tests pass, including denial cases.
 
+**Progress, 20 Dec 2026 (commits `96df67d` and `b8ec663`):** Implemented in code: `Users` table, Cognito user pool and client (no secret), groups `volunteer`, `shelter`, `coordinator`, JWT authorizer as the API default (`/health` is public), post-confirmation trigger, common layer (`http.py`, `authz.py`, `db.py`, `models.py`, Cedar policy), `GET /me`, `PATCH /users/{id}/role`, and the sign-up, confirm and sign-in screens with role routing. `scripts/create_demo_users.sh` exists.
+
+Verified on 20 Dec: `pytest tests/unit` passes 17 of 17 (Python 3.12.10 and 3.13), including Cedar allow and deny cases and the rule that `/me` needs an access token. On the deployed API, `GET /me` without a token returns `401`, so the authorizer is live.
+
+**Not yet verified:** a signed-in `/me` call, role screens on the deployed app, a run of `create_demo_users.sh`, and a phone check. Known issues: the app client enables `ALLOW_ADMIN_USER_PASSWORD_AUTH`, which the app does not need and should be removed; the demo script links the shelter user to `demo-shelter`, but `seed.py` creates `sh_01` to `sh_03`, so align them.
+
 ### Phase 3: Master Data and Requests
 **Owner:** Solo developer. **Depends on:** P2.
 
@@ -448,6 +472,12 @@ def allowed(user, action, kind, ident, attrs=None):
 **Integration:** create a request on the phone and confirm it in the DynamoDB console.
 
 **Exit criteria:** seeded data appears on screen. A caretaker cannot edit another shelter's request.
+
+**Progress, 20 Dec 2026:** Implemented in code: `Shelters`, `CollectionPoints`, `Bundles` and `Requests` tables with the indexes from section 7 and a `NEW_AND_OLD_IMAGES` stream on `Requests`; strict Pydantic models; `GET` and `POST` for `/shelters`, `/collection-points` and `/bundles`; `GET`, `POST` and `PATCH` for `/requests` (version-checked, `409 VERSION_CONFLICT`); per-function table permissions; `scripts/seed.py` (3 shelters, 2 points, 8 bundles, 4 requests, rerunnable); coordinator, shelter and volunteer pages.
+
+Verified on 20 Dec: unit tests cover coordinator-only creation, bundle validation, hiding `is_demo` records, shelter isolation and version conflict. All six P3 paths answer `401` without a token on the deployed API, while routes not yet built answer `404`, so the P3 code is deployed. The frontend `npm run build` passes.
+
+**Not yet verified:** the seed script has not been confirmed on the deployed tables, and nothing has been created or listed through the deployed API with a signed-in user. Not built yet from the plan: Tailwind, `vite-plugin-pwa`, Vitest, and the `usePolling` hook.
 
 ### Phase 4: Claim Core and Break It
 **Owner:** Solo developer. **Depends on:** P3. **This is the most important phase.**
@@ -559,6 +589,18 @@ services:
 
 **Exit criteria:** exactly one winner in integration tests and on the deployed stack.
 
+**Progress, 20 Dec 2026:** Implemented in code, **not yet deployed**:
+- `Claims` table with its three indexes, `ClaimsFunction` (`POST /claims`) and `DemoFunction` (`POST /demo/stress`, 1024 MB, 29 s), each with least-privilege table permissions, in `template.yaml`.
+- `backend/layers/common/aashray/claims.py`: the plan's transaction, using the shared `ApiError`. `is_demo` bundles are refused by normal claims. The handoff code is removed from every response except a coordinator's.
+- `POST /claims` requires an `Idempotency-Key` header (1 to 128 characters) and a Cedar `claimBundle` check. `POST /demo/stress` is coordinator-only (`runStress`), takes a 60-second lock, creates hidden demo records, fires up to 500 attempts on 100 threads, and verifies the stored data. It reports winners, rejected, throttled, errors, double bookings and `verified`.
+- Frontend: volunteer **Claim** buttons (one idempotency key per bundle and request pair, kept on retry) and a coordinator **Break it** tab.
+
+Verified locally: 31 unit tests pass in 12 repeated runs. They cover success, replay, key reuse (422), bundle taken (409), need already met (409), item mismatch (422), demo bundles hidden, 50 threads on one bundle giving one claim, and the stress run's lock and verification. `sam validate --lint` and `sam build --use-container` pass, and the frontend builds.
+
+**Limit of these tests:** moto restores whole tables on a failed transaction without locking, which can erase a winner's write, so the tests serialize transactions to mimic DynamoDB's isolation. They prove the logic, not real contention. The plan's integration tests against LocalStack were not run (no token). **Exit criteria stay open until Break it shows one winner on the deployed stack at 50, then 500 attempts.** Lambda concurrency is 10 in this account, so run 50 first.
+
+Not yet built from this phase: `Claims` read paths (`GET /claims`) belong to P5.
+
 ### Phase 5: Delivery Lifecycle and Role Screens
 **Owner:** Solo developer. **Depends on:** P4.
 
@@ -575,6 +617,19 @@ services:
 **Integration:** run request → claim → pickup → code → delivered with two real phones.
 
 **Exit criteria:** Checkpoint A passes. Stock and request counts are correct afterwards. Tag `p5-done`.
+
+**Progress, 20 Dec 2026:** Implemented in code, **not yet deployed**:
+- `claims.py`: `pickup_claim`, `deliver_claim`, `release_claim`. Every status change is conditional on the status it expects, so repeated or racing calls change nothing.
+- Pickup moves claim and bundle to `PICKED_UP` together. Delivery checks the 4-digit code inside the transaction, moves claim and bundle to `DELIVERED`, applies `committed -q` and `delivered +q`, and sets the request `FULFILLED` once delivered reaches the need. Wrong codes are counted atomically (`422 WRONG_CODE`) and the claim locks at 5 (`423 CODE_LOCKED`, including for the right code afterwards). Delivery retries if the request changed underneath it.
+- Release: a `CLAIMED` claim is freed by its volunteer or a coordinator. After pickup a volunteer's release sets `NEEDS_ATTENTION`, and only a coordinator can return it (bundle `AVAILABLE`, need reopened).
+- Routes in `functions/claims`: `POST /claims/{id}/pickup`, `/deliver`, `/release` and role-filtered `GET /claims` (volunteers see their own without the code; caretakers see incoming claims for their shelter with the code; coordinators see all; demo claims hidden). Pickup and delivery are limited to the owning volunteer even though Cedar lets coordinators do everything else. Claims now store `item_type`, `point_id`, `shelter_id` and `is_demo`.
+- Frontend: `hooks/usePolling.ts` (5 s, pauses when the tab is hidden), volunteer **My Deliveries** (Picked up, code entry, Can't go), caretaker **Incoming** with the code, coordinator **Exceptions** tab. Loading, empty and error states, and disabled buttons while a call runs.
+
+Verified locally: 45 unit tests pass in 10 repeated runs, including the full lifecycle, partial delivery, the lockout, role filtering and code visibility, the counts invariant (`committed + delivered + remaining = needed`), and 20 simultaneous deliveries succeeding once. `sam validate --lint` and `sam build --use-container` pass.
+
+**Not yet verified:** everything above on the deployed stack, and the two-phone request-to-delivery run. As in P4, the local tests use a mock database that does not model real contention. Not done: the P8 station counts (add them by appending to the item lists), and expiry of unclaimed claims (P14).
+
+Phase tags: none created, because this phase is not Verified yet.
 
 ---
 
@@ -598,6 +653,21 @@ https://api.open-meteo.com/v1/forecast?latitude=..&longitude=..
 7. Replace the volunteer's plain list with ranked cards. If location is denied, rank without distance. Add a Google Maps directions link.
 
 **Exit criteria:** a colder shelter ranks above a warmer one, all else equal, and the reason is visible.
+
+**Progress, 20 Dec 2026:** Implemented in code, **not yet deployed**:
+- `aashray/scoring.py`: haversine distance, coldness, urgency (floor 0.1, neutral 0.5 when there is no forecast), score (trip floored at 10 minutes), and `rank_matches`, which returns the top 20 pairs, each with a reason such as "9°C tonight, 20 blankets short, 18 min". Trip minutes are **estimated** from straight-line distance (road factor 1.3, 25 km/h) and every match carries `estimated: true`, until P10 adds road times.
+- `functions/weather`: refreshes `tonight_min_c` and `forecast_updated_at` for active shelters from Open-Meteo, on `ScheduleV2 rate(3 hours)`. "Tonight" is the second daily entry from 06:00 IST onward and the first entry before 06:00. A failed call or unusable forecast leaves the old value and is counted as failed. It will not recreate a deleted shelter. Logs a JSON summary.
+- `functions/matches`: `GET /matches?lat=&lng=`. Eligible pairs only (same item type, bundle fits the remaining need, remaining above zero, not demo, bundle `AVAILABLE`, request `OPEN`). Location is optional, both or neither, and range-checked. With a location the trip is volunteer to pickup to shelter; without one it is pickup to shelter. Volunteers and coordinators only.
+- Cedar: added a `listMatches` permit for volunteers. A test caught that without it every volunteer would have received `403`.
+- Frontend: `useLocation` hook (opt-in, in memory only, refusal is a normal state), `getMatches`, and the volunteer screen now shows ranked cards with the reason, estimate, **Claim**, and a Google Maps **Directions** link.
+
+Verified locally: 84 unit tests pass in 8 repeated runs, covering coldness boundaries (18, 25, 12, 6, -5, no forecast), the warm-night floor, the plan's worked example (0.33 versus 0.28), the 10-minute floor, zero and negative need, oversize and wrong-type bundles, demo hiding, the 20-item cap, location validation, role access, tonight's-entry selection by hour, and weather failure handling. A real Open-Meteo call for a Pune shelter returned the shape the parser expects.
+
+**Assumption:** the plan's "distance beyond 15 km" boundary is implemented as a far pair scoring lower and showing a long estimated trip, not as exclusion. A volunteer testing from another city would otherwise see an empty list.
+
+**Demo-data warning:** the live Pune forecast for 20 Dec was a low of about 18 C. At 18 C or above, every shelter has the same urgency floor (0.1), so the cold-priority ranking shows no difference between shelters, only distance and load. Before recording the video, decide how to demonstrate the cold effect honestly, for example by labelling seeded temperatures as demo values. The weather job overwrites `tonight_min_c` every 3 hours.
+
+**Not yet verified:** the weather function and `GET /matches` on the deployed stack, and a manual weather invocation after deploy. Not built: the plain-text fallback when the forecast is unavailable is the neutral 0.5, with no separate banner.
 
 ### Phase 7: Reroute and Notifications
 **Owner:** Solo developer. **Depends on:** P5.
@@ -624,6 +694,19 @@ for each changed request:
 6. Choose the destination with `scoring.py`, never with the model. Use a fixed message template here; P13 may improve the wording.
 7. Implement `GET /notifications` and the alert banner with **Accept** (mark read) and **Can't go** (release).
 8. Test: need lowered before pickup, after pickup with a destination, after pickup without one, and the same event processed twice.
+
+**Progress, 20 Dec 2026:** Implemented in code, **not yet deployed**:
+- Infrastructure in `template.yaml`: `Notifications` table (key `user_id` and `sort_key`, TTL on `ttl`), SNS `AlertTopic`, an SQS dead-letter queue (14-day retention), `RerouteFunction` on the `Requests` stream (`LATEST`, batch 10, 3 retries, failures to the queue), `NotificationsFunction`. A new `CoordinatorEmail` parameter creates the email subscription only when set; the recipient must click the confirmation email.
+- `functions/reroute`: for each changed request it re-reads the request, then while `quantity_remaining` is negative takes active claims **newest first**. A `CLAIMED` claim is released through the P5 release transaction and the volunteer is notified. A `PICKED_UP` claim moves to the best other open request, chosen by `scoring.py` (never the model), in one transaction conditional on the claim's status, version and old request; if the best candidate has filled up it tries the next (up to 5). With no destination the claim becomes `NEEDS_ATTENTION`, the volunteer is notified and the coordinators are emailed. The handoff code does not change on a move. Every step is conditional, so a repeated stream event changes nothing. Guards: at most 25 steps and 3 lost races per run; demo requests are ignored; a failed notification or email never undoes a finished reroute.
+- `aashray/notify.py`: in-app notifications and SNS alerts.
+- `GET /notifications?since=` returns the caller's own alerts, newest first, up to 50, hiding expired ones; `since` is strictly after the given ISO timestamp (a bad value gives 400). **New endpoint not in the original API list:** `POST /notifications/read` with `{"id": ...}` marks one read (404 for someone else's). It is a body parameter, not a path parameter, because the id contains characters that URL decoding could damage.
+- Frontend: `components/NotificationBanner.tsx` on the volunteer screen. **Accept** marks an alert read. **Can't go** appears only on redirects (`can_decline`) and releases the claim, which flags it if already picked up.
+
+Verified locally: 106 unit tests pass in 8 repeated runs. They cover the four required cases (before pickup, after pickup with a destination, after pickup without one, the same event twice, for all three outcomes), newest-first and only-as-many-as-needed, the coldest eligible destination (wrong item type, too-small, and demo requests excluded), a full candidate falling through to the next, the lost-race stop, requests that need no reroute, de-duplicated stream records, a failing notification, `since` handling, own-only access and mark-read. While writing the tests one real bug was found and fixed: the `since` filter repeated the newest alert.
+
+**Decision recorded:** the stream trigger has no event filter. A filter on a negative `quantity_remaining` would save invocations, but a wrong numeric filter could silently disable rerouting and cannot be checked without AWS. The handler re-reads and exits cheaply.
+
+**Not yet verified, check after deploy:** that SAM attached the stream-read and queue-send permissions (look for `AWSLambdaDynamoDBExecutionRole` and an SQS send statement on `RerouteFunction`); all four cases against real streams (the local tests call the handler directly, so real stream delivery, batching and retries are untested); the SNS email arriving. The new caretaker is not notified of an incoming redirect, because Users has no index by shelter; they see it on their Incoming screen within 5 seconds.
 
 **Integration:** lower a need on one phone and watch the other change.
 
