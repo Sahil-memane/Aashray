@@ -154,12 +154,21 @@ def on_your_way(bundles: list[dict], requests: list[dict], t: dict, max_extra: f
             p, s = b["point_id"], r["shelter_id"]
             if ("start", p) not in t or (p, s) not in t or (s, "end") not in t:
                 continue
-            extra = float(t["start", p]) + float(t[p, s]) + float(t[s, "end"]) - direct
+            pickup_m = float(t["start", p])
+            delivery_m = float(t[p, s])
+            finish_m = float(t[s, "end"])
+            detour_total = pickup_m + delivery_m + finish_m
+            extra = detour_total - direct
             if extra <= max_extra:
                 found.append({
                     "bundle_id": b["bundle_id"],
                     "request_id": r["request_id"],
                     "extra_minutes": max(0, round(extra)),
+                    "direct_minutes": max(0, round(direct)),
+                    "detour_minutes": max(0, round(detour_total)),
+                    "pickup_minutes": max(0, round(pickup_m)),
+                    "delivery_minutes": max(0, round(delivery_m)),
+                    "finish_minutes": max(0, round(finish_m)),
                     "score": round(score(int(b["quantity"]), float(r["urgency"]), extra, min_minutes=1.0), 4),
                 })
     return sorted(found, key=lambda o: o["score"], reverse=True)

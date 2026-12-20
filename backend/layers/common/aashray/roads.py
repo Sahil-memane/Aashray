@@ -42,7 +42,9 @@ def minutes_between(origins, destinations, *, departure_time=None, routes_client
         "RoutingBoundary": {"Unbounded": True},
     }
     if departure_time is not None:
-        kwargs["DepartureTime"] = departure_time
+        kwargs["DepartureTime"] = (
+            departure_time.isoformat() if hasattr(departure_time, "isoformat") else str(departure_time)
+        )
 
     try:
         matrix = client.calculate_route_matrix(**kwargs)["RouteMatrix"]

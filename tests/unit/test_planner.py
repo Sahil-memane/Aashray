@@ -140,7 +140,15 @@ def test_roads_cache_and_fallback():
     assert mins[("pt1", "sh1")] == 14.5 and est is False
     routes_client.calculate_route_matrix.assert_not_called()
 
-    # Fallback when geo-routes raises an exception
+    # Fallback when geo-routes raises an exception, and DepartureTime passes ISO string
+    routes_client.calculate_route_matrix.return_value = {"RouteMatrix": [[{"Duration": 720}]]}
+    dt = datetime(2026, 12, 20, 14, 0, tzinfo=timezone.utc)
+    mins_dt, est_dt = roads.minutes_between(
+        [("pt1", 73.81, 18.51)], [("sh1", 73.85, 18.53)], departure_time=dt, routes_client=routes_client
+    )
+    assert est_dt is False and mins_dt[("pt1", "sh1")] == 12.0
+    assert isinstance(routes_client.calculate_route_matrix.call_args.kwargs["DepartureTime"], str)
+
     routes_client.calculate_route_matrix.side_effect = RuntimeError("throttled")
     mins_fb, est_fb = roads.minutes_between(
         [("pt1", 73.81, 18.51)], [("sh1", 73.85, 18.53)], routes_client=routes_client
@@ -211,4 +219,7 @@ def test_planner_handler_roles_fairness_and_on_route():
     assert on_resp["statusCode"] == 200
     on_body = json.loads(on_resp["body"])
     assert len(on_body["items"]) == 2
+    assert on_body["direct_minutes"] == 20
     assert on_body["items"][0]["extra_minutes"] == 1  # 5 + 10 + 6 - 20 = 1
+    assert on_body["items"][0]["detour_minutes"] == 21
+    assert on_body["items"][0]["pickup_minutes"] == 5

@@ -75,6 +75,7 @@ class OnRouteBody(StrictModel):
     start: CoordBody
     end: CoordBody
     depart_at: str | None = Field(default=None, max_length=40)
+    max_extra_minutes: int = Field(default=10, ge=5, le=25)
 
 
 class UpdateRequestBody(StrictModel):

@@ -15,7 +15,7 @@ MAX_TRIPS = 20
 DEFAULT_TRIPS = 10
 NEAREST_POINTS = 5
 NEAREST_SHELTERS = 8
-MAX_ON_ROUTE = 5
+MAX_ON_ROUTE = 8
 
 
 def _parse_trips(raw) -> int:
@@ -309,7 +309,10 @@ def handle(event, users, points, shelters, bundles, requests, claims, travel_tim
         cand_bundles = [b for b in free_bundles if b["point_id"] in near_pt_ids]
         cand_reqs = [r for r in enriched_reqs if r["shelter_id"] in near_sh_ids]
 
-        matches = planner.on_your_way(cand_bundles, cand_reqs, t_all, max_extra=10.0)[:MAX_ON_ROUTE]
+        matches = planner.on_your_way(
+            cand_bundles, cand_reqs, t_all, max_extra=float(body.max_extra_minutes)
+        )[:MAX_ON_ROUTE]
+        direct_minutes = max(0, round(float(t_all.get(("start", "end"), 0))))
         bundle_by_id = {b["bundle_id"]: b for b in cand_bundles}
         req_by_id = {r["request_id"]: r for r in cand_reqs}
 
@@ -335,13 +338,22 @@ def handle(event, users, points, shelters, bundles, requests, claims, travel_tim
                 "shelter_name": r["shelter_name"],
                 "tonight_min_c": temp,
                 "extra_minutes": m["extra_minutes"],
+                "direct_minutes": m["direct_minutes"],
+                "detour_minutes": m["detour_minutes"],
+                "pickup_minutes": m["pickup_minutes"],
+                "delivery_minutes": m["delivery_minutes"],
+                "finish_minutes": m["finish_minutes"],
                 "score": m["score"],
                 "estimated": estimated,
-                "stops": [f"Pick up at {pt['name']}", f"Deliver to {r['shelter_name']}"],
+                "stops": [
+                    f"Pick up at {pt['name']} (~{m['pickup_minutes']} min from start)",
+                    f"Deliver to {r['shelter_name']} (~{m['delivery_minutes']} min)",
+                    f"Continue to destination (~{m['finish_minutes']} min)",
+                ],
                 "reason": reason,
             })
 
-        return {"items": items, "estimated": estimated}
+        return {"items": items, "estimated": estimated, "direct_minutes": direct_minutes}
 
     return dispatch(
         event,
