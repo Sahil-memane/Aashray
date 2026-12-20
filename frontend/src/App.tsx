@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import './App.css'
+import Brand from './components/Brand'
 import Account, { authConfigured } from './auth/Account'
 
 type HealthState =
@@ -35,10 +35,10 @@ function Health() {
   }, [apiUrl])
 
   return (
-    <main style={{ maxWidth: 480, margin: '2rem auto', padding: '1rem', fontFamily: 'system-ui, sans-serif' }}>
-      <h1>Aashray</h1>
+    <main className="health-page">
+      <Brand/>
       <p>Cold-night shelter relief coordination</p>
-      <section style={{ padding: '1rem', border: '1px solid #ccc', borderRadius: 8 }}>
+      <section className="card">
         <h2>Backend Health</h2>
         {health.status === 'loading' && <p>Checking {apiUrl}/health...</p>}
         {health.status === 'ok' && <p>Status: <strong>{health.body}</strong></p>}

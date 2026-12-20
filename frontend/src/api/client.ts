@@ -244,3 +244,12 @@ export const markNotificationRead = (id: string) =>
     method: 'POST',
     body: JSON.stringify({ id }),
   })
+
+export const updateUserRole = (
+  userId: string,
+  data: { role: Role; shelter_id?: string },
+) =>
+  apiFetch<Profile>(`/users/${encodeURIComponent(userId)}/role`, {
+    method: 'PATCH',
+    body: JSON.stringify(data),
+  })

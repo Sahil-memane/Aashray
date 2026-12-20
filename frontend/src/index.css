@@ -1,111 +1,32 @@
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
-
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
-
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
+  color-scheme: light;
+  --canvas: #f5f6f1; --surface: #fff; --ink: #172723; --muted: #455d55;
+  --primary: #155443; --pressed: #0d3d31; --selected: #e4f1e9;
+  --line: #d6ded7; --outline: #73847b; --focus: #2369aa;
+  font: 16px/1.5 Inter, system-ui, sans-serif;
+  color: var(--ink); background: var(--canvas); font-variant-numeric: tabular-nums;
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
-}
-
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-}
-
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
-}
-
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
-}
-
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
-}
-
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
-}
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1,h2,h3,p,ol,ul { margin: 0; }
+h1,h2,h3 { line-height: 1.2; text-wrap: balance; }
+h1 { font-size: clamp(1.75rem,3vw,2.25rem); letter-spacing: -.045em; }
+h2 { font-size: 1.4rem; } h3 { font-size: 1.2rem; }
+a { color: var(--primary); text-underline-offset: .18em; }
+button,input,select,textarea { font: inherit; color: inherit; }
+button,.action-link,.icon-button,summary { min-height: 44px; cursor: pointer; }
+button,.action-link,.icon-button { display: inline-flex; align-items:center; justify-content:center; gap:.5rem; padding:.6rem 1rem; border:1px solid var(--outline); border-radius:8px; background:white; font-weight:600; }
+button:hover,.icon-button:hover { background:var(--selected); }
+button:disabled { opacity:.55; cursor:wait; }
+button.primary,.action-link { background:var(--primary); color:white; border-color:var(--primary); text-decoration:none; }
+button.primary:hover,.action-link:hover { background:var(--pressed); }
+input,select,textarea { width:100%; min-width:0; min-height:46px; padding:.65rem .8rem; background:white; border:1px solid var(--outline); border-radius:8px; }
+form,label { display:grid; gap:.45rem; }
+form { gap:1rem; max-width:560px; }
+label { color:var(--muted); font-size:.92rem; font-weight:650; }
+label input,label select { font-size:1rem; font-weight:400; }
+:focus-visible { outline:3px solid var(--focus); outline-offset:3px; }
+svg { width:20px; height:20px; flex:none; stroke-width:1.8; }
+.brand { display:inline-flex; align-items:center; gap:10px; font-size:1.55rem; font-weight:750; letter-spacing:-.055em; }
+.brand-mark { display:grid; place-items:center; color: white; background:var(--primary); border-radius:10px; width:38px; height:38px; }
+.brand-mark svg { width:24px; height:24px; }
