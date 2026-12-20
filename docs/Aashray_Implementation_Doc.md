@@ -224,9 +224,10 @@ Single source of truth for status. Update this table and the phase's own note wh
 | P11 On your way | Verified | 20 Dec | Live `POST /plan/on-route` (5 matches <=10 min detour, Mumbai route excluded, shelter 403), `OnYourWayPage.tsx` | None |
 | P12 Fairness boost | Verified | 20 Dec | Live deliver updates `Shelters.last_served_date` (IST `2026-12-20`), `days_skipped` +20%/day (+60% cap), gap explanations | None |
 | P13 to P14 Optional extensions | Deferred | 20 Dec | Optional scope skipped under P0 Bedrock `NOT_AUTHORIZED` / deadline | P13 voice/Bedrock summary, P14 expiry/photo (optional) |
-| P15 to P16 Hardening and submission | In progress | 20 Dec | `rebuild_inventory.py` clean (`6` entries) | Security/throttling/alarm hardening, `README.md`, `AI_TOOLS.md`, video |
+| P15 Hardening | Verified | 20 Dec | Removed `ALLOW_ADMIN_USER_PASSWORD_AUTH` (SRP+refresh only), HTTP API throttling (50 burst / 25 req/s), CloudWatch `LambdaErrorsAlarm` + `RerouteIteratorAgeAlarm`, full `git log -p` secret scan clean, reseeded clean DB (3 shelters, 2 points, 8 bundles, 4 requests, 6 inventory rows) + weather refreshed (`3/3`), CI green (`caa2ebc`), Amplify HTTP 200 | Final mobile walkthrough & feature freeze |
+| P16 Documentation, video and submission | In progress | 20 Dec | `README.md` (Mermaid architecture, AWS map, measured numbers, honest limits) and `docs/AI_TOOLS.md` updated | Record <3:00 video and submit form |
 
-Verified tags on `main`: `p5-done`, `p7-done`, `p8-done`, `p9-done`, `p10-done`, `p11-done`, `p12-done`. Tag a phase only after its row reads **Verified**.
+Verified tags on `main`: `p5-done`, `p7-done`, `p8-done`, `p9-done`, `p10-done`, `p11-done`, `p12-done`, `p15-done`. Tag a phase only after its row reads **Verified**.
 
 ## 2.2 Checkpoints
 
