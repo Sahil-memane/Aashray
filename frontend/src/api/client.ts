@@ -253,3 +253,31 @@ export const updateUserRole = (
     method: 'PATCH',
     body: JSON.stringify(data),
   })
+
+export type InventoryRow = {
+  point_id: string
+  item_type: ItemType
+  available: number
+  reserved: number
+  in_transit: number
+  delivered: number
+  total: number
+}
+
+export type StockEvent = {
+  station: string
+  sort_key: string
+  point_id: string
+  item_type: ItemType
+  type: 'RECEIVED' | 'CLAIMED' | 'PICKED_UP' | 'DELIVERED' | 'RELEASED' | 'RETURNED'
+  quantity: number
+  actor: string
+  bundle_id?: string
+  claim_id?: string
+  created_at: string
+}
+
+export const getInventory = (pointId?: string) =>
+  apiFetch<{ items: InventoryRow[]; events: StockEvent[] }>(
+    `/inventory${pointId ? `?point_id=${encodeURIComponent(pointId)}` : ''}`,
+  )

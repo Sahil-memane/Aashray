@@ -6,6 +6,7 @@ import {
   getBundles,
   getClaims,
   getCollectionPoints,
+  getInventory,
   getRequests,
   getShelters,
   ITEM_LABELS,
@@ -15,10 +16,12 @@ import {
   type Bundle,
   type Claim,
   type CollectionPoint,
+  type InventoryRow,
   type ItemType,
   type Role,
   type Shelter,
   type ShelterRequest,
+  type StockEvent,
   type StressResult,
 } from '../../api/client'
 import { usePolling } from '../../hooks/usePolling'
@@ -42,27 +45,33 @@ export default function CoordinatorPage({
   const [placesTab, setPlacesTab] = useState<'points' | 'shelters' | 'access'>('points')
   const [confirmReturnId, setConfirmReturnId] = useState<string | null>(null)
   const [roleSelection, setRoleSelection] = useState<Role>('SHELTER')
+  const [selectedPointId, setSelectedPointId] = useState<string>('')
+  const [inventoryRows, setInventoryRows] = useState<InventoryRow[]>([])
+  const [stockEvents, setStockEvents] = useState<StockEvent[]>([])
 
   const load = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
-      const [s, p, b, r] = await Promise.all([
+      const [s, p, b, r, inv] = await Promise.all([
         getShelters(),
         getCollectionPoints(),
         getBundles('AVAILABLE'),
         getRequests('OPEN'),
+        getInventory(selectedPointId || undefined).catch(() => ({ items: [], events: [] })),
       ])
       setShelters(s)
       setPoints(p)
       setBundles(b)
       setRequests(r)
+      setInventoryRows(inv.items)
+      setStockEvents(inv.events)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load coordinator data.')
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [selectedPointId])
 
   useEffect(() => {
     void load()
@@ -97,6 +106,7 @@ export default function CoordinatorPage({
       setBundles((prev) => [created, ...prev])
       setStatusMsg(`Added bundle ${created.bundle_id} (${created.quantity} ${ITEM_LABELS[created.item_type]}).`)
       form.reset()
+      void load()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not record stock.')
     } finally {
@@ -428,6 +438,72 @@ export default function CoordinatorPage({
                       {busy ? 'Saving...' : 'Add bundle'}
                     </button>
                   </form>
+                )}
+              </section>
+
+              <section className="card">
+                <div className="row-between">
+                  <h3>Station inventory</h3>
+                  <select
+                    aria-label="Filter inventory by station"
+                    value={selectedPointId}
+                    onChange={(e) => setSelectedPointId(e.target.value)}
+                    style={{ width: 'auto', minWidth: '12rem' }}
+                  >
+                    <option value="">All stations</option>
+                    {points.map((p) => (
+                      <option key={p.point_id} value={p.point_id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {inventoryRows.length === 0 ? (
+                  <p className="muted">No inventory counts recorded yet.</p>
+                ) : (
+                  <ul className="item-list">
+                    {inventoryRows.map((row) => (
+                      <li key={`${row.point_id}#${row.item_type}`}>
+                        <div className="row-between">
+                          <strong>
+                            {pointName(row.point_id)} · {ITEM_LABELS[row.item_type]}
+                          </strong>
+                          <span className="badge badge-neutral">Total {row.total} units</span>
+                        </div>
+                        <span className="small">
+                          Available {row.available} · Reserved {row.reserved} · In transit {row.in_transit} · Delivered{' '}
+                          {row.delivered}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section className="card">
+                <h3>Stock ledger ({stockEvents.length})</h3>
+                {stockEvents.length === 0 ? (
+                  <p className="muted">No stock movements recorded yet.</p>
+                ) : (
+                  <ul className="item-list">
+                    {stockEvents.map((ev) => (
+                      <li key={`${ev.station}#${ev.sort_key}`}>
+                        <div className="row-between">
+                          <strong>
+                            {ev.type} · {ev.quantity} {ITEM_LABELS[ev.item_type]}
+                          </strong>
+                          <span className="small muted">
+                            {new Date(ev.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST
+                          </span>
+                        </div>
+                        <span className="small">
+                          {pointName(ev.point_id)}
+                          {ev.bundle_id ? ` · ${ev.bundle_id}` : ''}
+                          {ev.claim_id ? ` · claim ${ev.claim_id.slice(0, 8)}` : ''}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </section>
 
