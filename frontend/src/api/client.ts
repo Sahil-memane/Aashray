@@ -93,6 +93,46 @@ export type Claim = {
   created_at: string
 }
 
+export type StressAttemptRow = {
+  index: number
+  attempt_no: number
+  volunteer_id: string
+  name: string
+  area: string
+  lat: number
+  lng: number
+  dist_to_point_km: number
+  total_trip_km: number
+  trip_minutes: number
+  match_score: number
+  idempotency_key: string
+  http_status: number
+  error_code: string
+  claim_id: string | null
+  latency_ms: number
+}
+
+export type StressDemoBundle = {
+  bundle_id: string
+  request_id: string
+  item_type: ItemType
+  quantity: number
+  point_name: string
+  point_lat: number
+  point_lng: number
+  shelter_name: string
+  shelter_lat: number
+  shelter_lng: number
+  tonight_min_c: number
+  coldness: number
+  urgency: number
+  point_to_shelter_km: number
+  final_status: string
+  final_version: number
+  active_claim_id: string | null
+  request_remaining_after: number
+}
+
 export type StressResult = {
   attempts: number
   winners: number
@@ -103,6 +143,10 @@ export type StressResult = {
   double_bookings: number
   verified: boolean
   duration_ms: number
+  ran_at?: string
+  demo_bundle?: StressDemoBundle
+  winner?: StressAttemptRow | null
+  cohort?: StressAttemptRow[]
 }
 
 async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
