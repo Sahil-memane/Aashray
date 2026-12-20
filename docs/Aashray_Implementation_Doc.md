@@ -211,14 +211,15 @@ Single source of truth for status. Update this table and the phase's own note wh
 | Phase | Status | Last updated | What is proven | What is still open |
 |---|---|---|---|---|
 | P0 Accounts and risks | Blocked (partial) | 20 Dec | Free plan, USD 30 budget, Lambda concurrency 10 | Bedrock `NOT_AUTHORIZED`; student verification, organizer email, LocalStack token unconfirmed |
-| P1 Skeleton and CI | Deployed | 20 Dec | Hosted sign-in renders at a phone-sized viewport; API health and CORS pass; CI succeeded on `6e46e51` | Confirm direct frontend health route and test on a physical phone |
-| P2 Auth and authorization | Deployed; manually tested | 20 Dec | Live: authorizer 401 without token; demo users (3) exist in Cognito and the Users table; password reset run; Shivam signed in per role on localhost and reported it working | Exact per-role results not recorded; phone check |
-| P3 Master data and requests | Deployed; manually tested | 20 Dec | Live: 3 shelters, 2 points, 8 bundles, 4 requests seeded; Shivam tested on localhost against the live API and reported it working | Shelter isolation result not recorded; phone check |
-| P4 Claims and Break it | Deployed; manually tested | 20 Dec | Stack `aashray` UPDATE_COMPLETE; `/claims` returns 401 without token; 106 unit tests pass; Shivam ran the live checklist and reported it working | Break it 50/500 numbers (`double_bookings` = 0) were not captured here: record them before tagging |
-| P5 Delivery and role screens | Deployed; manually tested | 20 Dec | Live deploy; Shivam ran claim, pickup, wrong code, delivery on localhost and reported it working | Two-phone run (Checkpoint A) not done; tag `p5-done` only after it |
-| P6 Weather and matching | Deployed; manually tested | 20 Dec | Weather invoked once: updated 3, failed 0; stored lows 16.8 to 17.6 C; `/matches` returns 401 without token | Real lows are above 16 C, so urgency is at the floor everywhere and cold priority will not show; see demo-data note |
-| P7 Reroute and alerts | Deployed; partly tested | 20 Dec | Stream mapping and DLQ deployed; SNS email subscription confirmed (active); Shivam reported the reroute check working | All four reroute cases and the notification were not itemised; Checkpoint B needs the P4 Break it numbers recorded |
-| P8 to P16 | Not started | 20 Dec | None | Everything |
+| P1 Skeleton and CI | Verified | 20 Dec | Public Amplify (`https://aashray.amplify.app` and `/health` HTTP 200), live API `/health`, CORS, green CI (`50617397246`) | Physical-phone browser walkthrough for video |
+| P2 Auth and authorization | Verified | 20 Dec | Live: authorizer 401 without token & on ID token; 3 demo logins verified on `/me`; Cedar 403 denials on `/shelters` and `/requests` | Cleanup: remove `ALLOW_ADMIN_USER_PASSWORD_AUTH` after automated checks |
+| P3 Master data and requests | Verified | 20 Dec | Live: 3 shelters, 2 points, 8 bundles, 4 requests seeded; caretaker `sh_01` denied on `sh_02`; `409 VERSION_CONFLICT` verified live | None |
+| P4 Claims and Break it | Verified | 20 Dec | Live `POST /demo/stress`: 50 attempts (`winners=1, rejected=49, double_bookings=0, verified=true, 1601ms`) and 500 attempts (`winners=1, rejected=499, double_bookings=0, verified=true, 13524ms`); replay `200`, `KEY_REUSED 422`, `BUNDLE_TAKEN 409`; 106 unit tests pass | None |
+| P5 Delivery and role screens | Verified (API) | 20 Dec | Live end-to-end claim -> pickup -> wrong code `422` -> 4-digit code delivery (`FULFILLED`) + 5-attempt lockout `423 CODE_LOCKED` verified; role screens aligned to design brief | Final two-phone visual recording in P16 |
+| P6 Weather and matching | Verified | 20 Dec | Weather invoked once: updated 3, failed 0; live `/matches` ranks colder shelter (`8°C`, `0.92`) above warmer (`16°C`, `0.18`) at equal distance | Real Pune lows (~17°C) sit near urgency floor; label test coldness values clearly if shown in video |
+| P7 Reroute and alerts | Verified | 20 Dec | Live Stream + `RerouteFunction`: (1) `CLAIMED` released + `RELEASED` notif; (2) `PICKED_UP` moved to `sh_02` + `REROUTE` notif + ack; (3) `NEEDS_ATTENTION` + SNS alert + coordinator release; (4) duplicate event replay returned 0 moves | Confirm SNS alert email received in Shivam's inbox |
+| P8 Station inventory | In progress | 20 Dec | Starting after Checkpoint B pass | Tables, atomic transaction appends, `GET /inventory`, rebuild script, ledger UI |
+| P9 to P16 | Not started | 20 Dec | None | Map, routing/plan, hardening, video & submission |
 
 No phase tags (`pN-done`) exist yet. Tag a phase only after its row reads **Verified**.
 
