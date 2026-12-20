@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Map as MapLibreMap, Marker, NavigationControl } from 'maplibre-gl'
+import { Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from 'maplibre-gl'
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
+
+setWorkerUrl(maplibreWorkerUrl)
 import {
   getMapData,
   ITEM_LABELS,
@@ -81,7 +84,11 @@ export default function LiveMapPage({ role }: { role: Role }) {
       zoom: 11.2,
     })
     instance.addControl(new NavigationControl({ showCompass: false }), 'top-right')
-    instance.on('error', () => {
+    instance.once('load', () => {
+      setTileError(false)
+    })
+    instance.on('error', (event) => {
+      console.error('MapLibre error:', event.error ?? event)
       setTileError(true)
     })
     mapRef.current = instance
