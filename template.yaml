@@ -462,6 +462,7 @@ Resources:
           INVENTORY_TABLE: !Ref Inventory
           STOCK_EVENTS_TABLE: !Ref StockEvents
           VOLUNTEER_LOCATIONS_TABLE: !Ref VolunteerLocations
+          SHELTERS_TABLE: !Ref Shelters
       Policies:
         - Statement:
             - Effect: Allow
@@ -493,7 +494,9 @@ Resources:
                 - !Sub ${Claims.Arn}/index/request-status-index
             - Effect: Allow
               Action: dynamodb:UpdateItem
-              Resource: !GetAtt Inventory.Arn
+              Resource:
+                - !GetAtt Inventory.Arn
+                - !GetAtt Shelters.Arn
             - Effect: Allow
               Action: dynamodb:PutItem
               Resource: !GetAtt StockEvents.Arn
@@ -924,7 +927,78 @@ Resources:
             Path: /claims/{id}/location
             Method: POST
 
+  TravelTimes:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pair_key
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pair_key
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  PlannerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/functions/planner/
+      Handler: app.handler
+      Layers: [!Ref CommonLayer]
+      MemorySize: 512
+      Timeout: 15
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref Users
+          COLLECTION_POINTS_TABLE: !Ref CollectionPoints
+          SHELTERS_TABLE: !Ref Shelters
+          BUNDLES_TABLE: !Ref Bundles
+          REQUESTS_TABLE: !Ref Requests
+          CLAIMS_TABLE: !Ref Claims
+          TRAVEL_TIMES_TABLE: !Ref TravelTimes
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !GetAtt Users.Arn
+            - Effect: Allow
+              Action: dynamodb:Scan
+              Resource:
+                - !GetAtt CollectionPoints.Arn
+                - !GetAtt Shelters.Arn
+            - Effect: Allow
+              Action: dynamodb:Query
+              Resource:
+                - !Sub ${Bundles.Arn}/index/status-point-index
+                - !Sub ${Requests.Arn}/index/status-created-index
+                - !Sub ${Claims.Arn}/index/volunteer-created-index
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+              Resource: !GetAtt TravelTimes.Arn
+            - Effect: Allow
+              Action: geo-routes:CalculateRouteMatrix
+              Resource: !Sub arn:${AWS::Partition}:geo-routes:${AWS::Region}::provider/default
+      Events:
+        GetPlan:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /plan
+            Method: GET
+        OnRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /plan/on-route
+            Method: POST
+
 Outputs:
+  TravelTimesTable:
+    Value: !Ref TravelTimes
   VolunteerLocationsTable:
     Value: !Ref VolunteerLocations
   MapKeyName:

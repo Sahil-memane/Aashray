@@ -2,7 +2,8 @@ permit (principal in Aashray::Role::"coordinator", action, resource);
 
 permit (principal in Aashray::Role::"volunteer",
         action in [Aashray::Action::"claimBundle", Aashray::Action::"listMatches",
-                   Aashray::Action::"viewInventory", Aashray::Action::"viewMap"], resource);
+                   Aashray::Action::"viewInventory", Aashray::Action::"viewMap",
+                   Aashray::Action::"viewPlan", Aashray::Action::"planOnRoute"], resource);
 
 permit (principal in Aashray::Role::"volunteer",
         action in [Aashray::Action::"pickupClaim", Aashray::Action::"deliverClaim",

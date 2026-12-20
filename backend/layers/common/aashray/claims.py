@@ -8,12 +8,13 @@ The cancellation reasons are read by position, so the item order below is a cont
 """
 
 import hmac
+import os
 import random
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from aashray import db, inventory
+from aashray import db, inventory, planner
 from aashray.http import ApiError
 
 MAX_CODE_ATTEMPTS = 5
@@ -207,7 +208,7 @@ def _wrong_code(claims, claim_id):
     raise ApiError(422, "WRONG_CODE", f"Wrong code. {MAX_CODE_ATTEMPTS - attempts} attempts left.")
 
 
-def deliver_claim(claim_id, caller_id, code, *, tables=None, backoff=0.05, inv_tables=None):
+def deliver_claim(claim_id, caller_id, code, *, tables=None, backoff=0.05, inv_tables=None, shelters_tbl=None):
     bundles, requests, claims = _tables(tables)
     for _ in range(4):
         claim = db.get_consistent(claims, claim_id=claim_id)
@@ -260,6 +261,20 @@ def deliver_claim(claim_id, caller_id, code, *, tables=None, backoff=0.05, inv_t
             is_demo=bool(claim.get("is_demo")),
             inv_tables=inv_tables,
         )
+        sh_name = (
+            shelters_tbl.name
+            if shelters_tbl is not None and hasattr(shelters_tbl, "name")
+            else shelters_tbl or os.environ.get("SHELTERS_TABLE")
+        )
+        if sh_name and not claim.get("is_demo"):
+            items.append({
+                "Update": {
+                    "TableName": sh_name,
+                    "Key": {"shelter_id": claim["shelter_id"]},
+                    "UpdateExpression": "SET last_served_date = :d",
+                    "ExpressionAttributeValues": {":d": planner.ist_today()},
+                }
+            })
         codes = _transact(items, backoff)
         if codes is None:
             return db.get_consistent(claims, claim_id=claim_id)

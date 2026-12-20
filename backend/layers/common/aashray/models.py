@@ -62,6 +62,17 @@ class ShareLocationBody(StrictModel):
     lng: float = Field(ge=-180.0, le=180.0)
 
 
+class CoordBody(StrictModel):
+    lat: float = Field(ge=-90.0, le=90.0)
+    lng: float = Field(ge=-180.0, le=180.0)
+
+
+class OnRouteBody(StrictModel):
+    start: CoordBody
+    end: CoordBody
+    depart_at: str | None = Field(default=None, max_length=40)
+
+
 class UpdateRequestBody(StrictModel):
     quantity_needed: int = Field(ge=0, le=500)
     version: int = Field(ge=1)
