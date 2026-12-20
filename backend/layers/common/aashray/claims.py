@@ -13,7 +13,7 @@ import time
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from aashray import db
+from aashray import db, inventory
 from aashray.http import ApiError
 
 MAX_CODE_ATTEMPTS = 5
@@ -35,7 +35,7 @@ def public_claim(claim: dict, role: str) -> dict:
 
 
 def create_claim(volunteer_id, idem_key, bundle_id, request_id, *, allow_demo=False,
-                 backoff=0.05, tables=None):
+                 backoff=0.05, tables=None, inv_tables=None):
     """Return (200, claim) for a replay or (201, claim) for a new claim. Raises ApiError."""
     bundles, requests, claims = tables or (
         db.table("BUNDLES_TABLE"), db.table("REQUESTS_TABLE"), db.table("CLAIMS_TABLE"))
@@ -88,6 +88,20 @@ def create_claim(volunteer_id, idem_key, bundle_id, request_id, *, allow_demo=Fa
             "ExpressionAttributeNames": {"#s": "status", "#v": "version"},
             "ExpressionAttributeValues": {":q": qty, ":open": "OPEN", ":one": 1}}},
     ]
+    inventory.append_ops(
+        items,
+        point_id=bundle["point_id"],
+        item_type=bundle["item_type"],
+        qty=qty,
+        src="available",
+        dst="reserved",
+        event_type="CLAIMED",
+        actor=volunteer_id,
+        bundle_id=bundle_id,
+        claim_id=claim_id,
+        is_demo=bool(bundle.get("is_demo")),
+        inv_tables=inv_tables,
+    )
     for attempt in range(MAX_ATTEMPTS):
         try:
             client.transact_write_items(TransactItems=items)
@@ -136,7 +150,7 @@ def _invalid(message="This claim is not in a state that allows that action."):
     return ApiError(409, "INVALID_STATE", message)
 
 
-def pickup_claim(claim_id, caller_id, *, tables=None, backoff=0.05):
+def pickup_claim(claim_id, caller_id, *, tables=None, backoff=0.05, inv_tables=None):
     bundles, _requests, claims = _tables(tables)
     claim = db.get_consistent(claims, claim_id=claim_id)
     if not claim:
@@ -155,6 +169,20 @@ def pickup_claim(claim_id, caller_id, *, tables=None, backoff=0.05):
             "ExpressionAttributeValues": {":picked": "PICKED_UP", ":claimed": "CLAIMED",
                                           ":cid": claim_id, ":one": 1}}},
     ]
+    inventory.append_ops(
+        items,
+        point_id=claim["point_id"],
+        item_type=claim["item_type"],
+        qty=int(claim["quantity"]),
+        src="reserved",
+        dst="in_transit",
+        event_type="PICKED_UP",
+        actor=caller_id,
+        bundle_id=claim["bundle_id"],
+        claim_id=claim_id,
+        is_demo=bool(claim.get("is_demo")),
+        inv_tables=inv_tables,
+    )
     if _transact(items, backoff):
         raise _invalid("This claim cannot be picked up (already picked up, released or not yours).")
     return db.get_consistent(claims, claim_id=claim_id)
@@ -179,7 +207,7 @@ def _wrong_code(claims, claim_id):
     raise ApiError(422, "WRONG_CODE", f"Wrong code. {MAX_CODE_ATTEMPTS - attempts} attempts left.")
 
 
-def deliver_claim(claim_id, caller_id, code, *, tables=None, backoff=0.05):
+def deliver_claim(claim_id, caller_id, code, *, tables=None, backoff=0.05, inv_tables=None):
     bundles, requests, claims = _tables(tables)
     for _ in range(4):
         claim = db.get_consistent(claims, claim_id=claim_id)
@@ -218,6 +246,20 @@ def deliver_claim(claim_id, caller_id, code, *, tables=None, backoff=0.05):
                 "ExpressionAttributeValues": {":q": qty, ":d": delivered, ":st": status,
                                               ":ver": req["version"], ":one": 1}}},
         ]
+        inventory.append_ops(
+            items,
+            point_id=claim["point_id"],
+            item_type=claim["item_type"],
+            qty=qty,
+            src="in_transit",
+            dst="delivered",
+            event_type="DELIVERED",
+            actor=caller_id,
+            bundle_id=claim["bundle_id"],
+            claim_id=claim_id,
+            is_demo=bool(claim.get("is_demo")),
+            inv_tables=inv_tables,
+        )
         codes = _transact(items, backoff)
         if codes is None:
             return db.get_consistent(claims, claim_id=claim_id)
@@ -227,7 +269,7 @@ def deliver_claim(claim_id, caller_id, code, *, tables=None, backoff=0.05):
     raise ApiError(429, "THROTTLED", "The system is busy. Try again.")
 
 
-def release_claim(claim_id, caller, reason=None, *, tables=None, backoff=0.05):
+def release_claim(claim_id, caller, reason=None, *, tables=None, backoff=0.05, inv_tables=None):
     """Volunteer or coordinator frees a CLAIMED bundle. After pickup a volunteer can only flag the
     claim NEEDS_ATTENTION, and a coordinator returns it once the bundle is back."""
     bundles, requests, claims = _tables(tables)
@@ -254,8 +296,10 @@ def release_claim(claim_id, caller, reason=None, *, tables=None, backoff=0.05):
 
     if status == "CLAIMED" and (is_owner or is_coordinator):
         bundle_from = "CLAIMED"
+        inv_src, inv_event = "reserved", "RELEASED"
     elif status == "NEEDS_ATTENTION" and is_coordinator:
         bundle_from = "PICKED_UP"
+        inv_src, inv_event = "in_transit", "RETURNED"
     else:
         raise _invalid("This claim cannot be released in its current state.")
 
@@ -281,6 +325,20 @@ def release_claim(claim_id, caller, reason=None, *, tables=None, backoff=0.05):
             "ExpressionAttributeNames": {"#v": "version"},
             "ExpressionAttributeValues": {":q": qty, ":one": 1}}},
     ]
+    inventory.append_ops(
+        items,
+        point_id=claim["point_id"],
+        item_type=claim["item_type"],
+        qty=qty,
+        src=inv_src,
+        dst="available",
+        event_type=inv_event,
+        actor=caller["user_id"],
+        bundle_id=claim["bundle_id"],
+        claim_id=claim_id,
+        is_demo=bool(claim.get("is_demo")),
+        inv_tables=inv_tables,
+    )
     if _transact(items, backoff):
         raise _invalid()
     return db.get_consistent(claims, claim_id=claim_id)

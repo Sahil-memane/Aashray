@@ -27,6 +27,7 @@ def resolve_tables() -> dict[str, str]:
         "points": os.environ.get("COLLECTION_POINTS_TABLE") or by_key["CollectionPointsTable"],
         "bundles": os.environ.get("BUNDLES_TABLE") or by_key["BundlesTable"],
         "requests": os.environ.get("REQUESTS_TABLE") or by_key["RequestsTable"],
+        "inventory": os.environ.get("INVENTORY_TABLE") or by_key.get("InventoryTable", ""),
     }
 
 
@@ -169,6 +170,10 @@ def main() -> None:
         f"Seeded {len(shelters)} shelters, {len(points)} points, "
         f"{len(bundles)} bundles, {len(requests)} requests."
     )
+    if names.get("inventory"):
+        from rebuild_inventory import rebuild
+        rows = rebuild(ddb, names["bundles"], names["inventory"])
+        print(f"Rebuilt inventory for {rows} station-item rows.")
 
 
 if __name__ == "__main__":

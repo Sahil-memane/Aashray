@@ -12,3 +12,9 @@ permit (principal in Aashray::Role::"shelter",
         action in [Aashray::Action::"createRequest", Aashray::Action::"updateRequest"], resource)
 when { resource has shelter_id && principal has shelter_id &&
        resource.shelter_id == principal.shelter_id };
+
+permit (principal in Aashray::Role::"volunteer",
+        action == Aashray::Action::"viewInventory", resource);
+
+permit (principal in Aashray::Role::"shelter",
+        action == Aashray::Action::"viewInventory", resource);

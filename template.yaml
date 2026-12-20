@@ -346,6 +346,8 @@ Resources:
           USERS_TABLE: !Ref Users
           COLLECTION_POINTS_TABLE: !Ref CollectionPoints
           BUNDLES_TABLE: !Ref Bundles
+          INVENTORY_TABLE: !Ref Inventory
+          STOCK_EVENTS_TABLE: !Ref StockEvents
       Policies:
         - Statement:
             - Effect: Allow
@@ -364,6 +366,12 @@ Resources:
               Resource:
                 - !GetAtt Bundles.Arn
                 - !Sub ${Bundles.Arn}/index/status-point-index
+            - Effect: Allow
+              Action: dynamodb:UpdateItem
+              Resource: !GetAtt Inventory.Arn
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt StockEvents.Arn
       Events:
         ListPoints:
           Type: HttpApi
@@ -451,6 +459,8 @@ Resources:
           BUNDLES_TABLE: !Ref Bundles
           REQUESTS_TABLE: !Ref Requests
           CLAIMS_TABLE: !Ref Claims
+          INVENTORY_TABLE: !Ref Inventory
+          STOCK_EVENTS_TABLE: !Ref StockEvents
       Policies:
         - Statement:
             - Effect: Allow
@@ -480,6 +490,12 @@ Resources:
                 - !GetAtt Claims.Arn
                 - !Sub ${Claims.Arn}/index/volunteer-created-index
                 - !Sub ${Claims.Arn}/index/request-status-index
+            - Effect: Allow
+              Action: dynamodb:UpdateItem
+              Resource: !GetAtt Inventory.Arn
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt StockEvents.Arn
       Events:
         CreateClaim:
           Type: HttpApi
@@ -669,6 +685,8 @@ Resources:
           COLLECTION_POINTS_TABLE: !Ref CollectionPoints
           NOTIFICATIONS_TABLE: !Ref Notifications
           ALERT_TOPIC_ARN: !Ref AlertTopic
+          INVENTORY_TABLE: !Ref Inventory
+          STOCK_EVENTS_TABLE: !Ref StockEvents
       Policies:
         - Statement:
             - Effect: Allow
@@ -702,6 +720,12 @@ Resources:
             - Effect: Allow
               Action: dynamodb:PutItem
               Resource: !GetAtt Notifications.Arn
+            - Effect: Allow
+              Action: dynamodb:UpdateItem
+              Resource: !GetAtt Inventory.Arn
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt StockEvents.Arn
             - Effect: Allow
               Action: sns:Publish
               Resource: !Ref AlertTopic
@@ -752,7 +776,75 @@ Resources:
             Path: /notifications/read
             Method: POST
 
+  Inventory:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: point_id
+          AttributeType: S
+        - AttributeName: item_type
+          AttributeType: S
+      KeySchema:
+        - AttributeName: point_id
+          KeyType: HASH
+        - AttributeName: item_type
+          KeyType: RANGE
+
+  StockEvents:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: station
+          AttributeType: S
+        - AttributeName: sort_key
+          AttributeType: S
+      KeySchema:
+        - AttributeName: station
+          KeyType: HASH
+        - AttributeName: sort_key
+          KeyType: RANGE
+
+  InventoryFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/functions/inventory/
+      Handler: app.handler
+      Layers: [!Ref CommonLayer]
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref Users
+          COLLECTION_POINTS_TABLE: !Ref CollectionPoints
+          INVENTORY_TABLE: !Ref Inventory
+          STOCK_EVENTS_TABLE: !Ref StockEvents
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource:
+                - !GetAtt Users.Arn
+                - !GetAtt CollectionPoints.Arn
+            - Effect: Allow
+              Action:
+                - dynamodb:Query
+                - dynamodb:Scan
+              Resource:
+                - !GetAtt Inventory.Arn
+                - !GetAtt StockEvents.Arn
+      Events:
+        GetInventory:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /inventory
+            Method: GET
+
 Outputs:
+  InventoryTable:
+    Value: !Ref Inventory
+  StockEventsTable:
+    Value: !Ref StockEvents
   AlertTopicArn:
     Value: !Ref AlertTopic
   RerouteDeadLetterQueueUrl:
