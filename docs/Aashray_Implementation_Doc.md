@@ -218,10 +218,11 @@ Single source of truth for status. Update this table and the phase's own note wh
 | P5 Delivery and role screens | Verified (API) | 20 Dec | Live end-to-end claim -> pickup -> wrong code `422` -> 4-digit code delivery (`FULFILLED`) + 5-attempt lockout `423 CODE_LOCKED` verified; role screens aligned to design brief | Final two-phone visual recording in P16 |
 | P6 Weather and matching | Verified | 20 Dec | Weather invoked once: updated 3, failed 0; live `/matches` ranks colder shelter (`8°C`, `0.92`) above warmer (`16°C`, `0.18`) at equal distance | Real Pune lows (~17°C) sit near urgency floor; label test coldness values clearly if shown in video |
 | P7 Reroute and alerts | Verified | 20 Dec | Live Stream + `RerouteFunction`: (1) `CLAIMED` released + `RELEASED` notif; (2) `PICKED_UP` moved to `sh_02` + `REROUTE` notif + ack; (3) `NEEDS_ATTENTION` + SNS alert + coordinator release; (4) duplicate event replay returned 0 moves | Confirm SNS alert email received in Shivam's inbox |
-| P8 Station inventory | In progress | 20 Dec | Starting after Checkpoint B pass | Tables, atomic transaction appends, `GET /inventory`, rebuild script, ledger UI |
-| P9 to P16 | Not started | 20 Dec | None | Map, routing/plan, hardening, video & submission |
+| P8 Station inventory | Verified | 20 Dec | Live `Inventory` + `StockEvents` tables, atomic moves on receive/claim/pickup/deliver/release/return, `GET /inventory` (history coordinator-only), `rebuild_inventory.py` (6 entries), `is_demo` isolation confirmed under 50-attempt stress, 110 unit tests pass | None |
+| P9 Live map | Verified | 20 Dec | `VolunteerLocations` (10m TTL, <=2m read window), `MapKey` (`aashray-map` referer-restricted, 160-layer style verified), `GET /map` (red/amber/green shelters, role-filtered volunteers), `POST /claims/{id}/location` (204/403/409/429 + delete on deliver/release), MapLibre + list UI | None |
+| P10 to P16 | In progress | 20 Dec | `geo-routes` `CalculateRouteMatrix` verified in `ap-south-1` | Tonight's Plan, On your way, Fairness, Hardening, Video |
 
-No phase tags (`pN-done`) exist yet. Tag a phase only after its row reads **Verified**.
+Verified tags on `main`: `p5-done`, `p7-done`, `p8-done`, `p9-done`. Tag a phase only after its row reads **Verified**.
 
 ## 2.2 Checkpoints
 
