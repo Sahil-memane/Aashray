@@ -4,13 +4,16 @@ import {
   Bell,
   Boxes,
   Building2,
+  CalendarClock,
   ClipboardList,
   FlaskConical,
   Home,
   LayoutDashboard,
+  MapPin,
   Menu,
   Navigation,
   Package,
+  Route as RouteIcon,
   Truck,
   UserRound,
   type LucideIcon,
@@ -25,6 +28,9 @@ import DeliveryDetailPage from '../pages/shared/DeliveryDetailPage'
 import RequestDetailPage from '../pages/shared/RequestDetailPage'
 import RequestEditor from '../pages/shared/RequestEditor'
 import RequestsPage from '../pages/shared/RequestsPage'
+import LiveMapPage from '../pages/map/LiveMapPage'
+import OnYourWayPage from '../pages/planner/OnYourWayPage'
+import TonightPlanPage from '../pages/planner/TonightPlanPage'
 import BreakIt from '../pages/coordinator/BreakIt'
 import Overview from '../pages/coordinator/Overview'
 import Places from '../pages/coordinator/Places'
@@ -45,6 +51,9 @@ const NAV: Record<Role, NavItem[]> = {
     { suffix: '', label: 'Find deliveries', icon: Navigation, end: true },
     { suffix: '/deliveries', label: 'My deliveries', icon: Package },
     { suffix: '/alerts', label: 'Alerts', icon: Bell, alerts: true },
+    { suffix: '/map', label: 'Map', icon: MapPin },
+    { suffix: '/on-your-way', label: 'On your way', icon: RouteIcon },
+    { suffix: '/plan', label: "Tonight's plan", icon: CalendarClock },
     { suffix: '/account', label: 'Account', icon: UserRound },
   ],
   SHELTER: [
@@ -52,6 +61,7 @@ const NAV: Record<Role, NavItem[]> = {
     { suffix: '/requests', label: 'Requests', icon: ClipboardList },
     { suffix: '/incoming', label: 'Incoming', icon: Package },
     { suffix: '/alerts', label: 'Alerts', icon: Bell, alerts: true },
+    { suffix: '/map', label: 'Map', icon: MapPin },
     { suffix: '/account', label: 'Account', icon: UserRound },
   ],
   COORDINATOR: [
@@ -59,6 +69,8 @@ const NAV: Record<Role, NavItem[]> = {
     { suffix: '/stock', label: 'Stock', icon: Boxes },
     { suffix: '/requests', label: 'Requests', icon: ClipboardList },
     { suffix: '/deliveries', label: 'Deliveries', icon: Truck },
+    { suffix: '/map', label: 'Map', icon: MapPin },
+    { suffix: '/plan', label: "Tonight's plan", icon: CalendarClock },
     { suffix: '/places', label: 'Places & access', icon: Building2 },
     { suffix: '/break-it', label: 'Break it', icon: FlaskConical },
     { suffix: '/alerts', label: 'Alerts', icon: Bell, alerts: true },
@@ -94,12 +106,15 @@ function RoleRoutes({ role, logout }: { role: Role; logout: () => Promise<void> 
       <Route path="/" element={<Navigate replace to={home} />} />
       <Route path={`${home}/alerts`} element={<AlertsPage />} />
       <Route path={`${home}/account`} element={<AccountPage logout={logout} />} />
+      <Route path={`${home}/map`} element={<LiveMapPage role={role} />} />
       {role === 'VOLUNTEER' && (
         <>
           <Route path={home} element={<FindDeliveries />} />
           <Route path={`${home}/matches/:bundleId/:requestId`} element={<MatchReview />} />
           <Route path={`${home}/deliveries`} element={<DeliveriesPage />} />
           <Route path={`${home}/deliveries/:claimId`} element={<DeliveryDetailPage />} />
+          <Route path={`${home}/on-your-way`} element={<OnYourWayPage />} />
+          <Route path={`${home}/plan`} element={<TonightPlanPage role={role} />} />
         </>
       )}
       {role === 'SHELTER' && (
@@ -124,6 +139,7 @@ function RoleRoutes({ role, logout }: { role: Role; logout: () => Promise<void> 
           <Route path={`${home}/deliveries`} element={<DeliveriesPage />} />
           <Route path={`${home}/deliveries/:claimId`} element={<DeliveryDetailPage />} />
           <Route path={`${home}/places`} element={<Places />} />
+          <Route path={`${home}/plan`} element={<TonightPlanPage role={role} />} />
           <Route path={`${home}/break-it`} element={<BreakIt />} />
         </>
       )}

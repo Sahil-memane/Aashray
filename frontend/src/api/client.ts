@@ -275,3 +275,166 @@ export const updateUserRole = (
     method: 'PATCH',
     body: JSON.stringify(data),
   })
+
+export type InventoryRow = {
+  point_id: string
+  item_type: ItemType
+  available: number
+  reserved: number
+  in_transit: number
+  delivered: number
+  total: number
+}
+
+export type StockEvent = {
+  station: string
+  sort_key: string
+  point_id: string
+  item_type: ItemType
+  type: 'RECEIVED' | 'CLAIMED' | 'PICKED_UP' | 'DELIVERED' | 'RELEASED' | 'RETURNED'
+  quantity: number
+  actor: string
+  bundle_id?: string
+  claim_id?: string
+  created_at: string
+}
+
+export const getInventory = (pointId?: string) =>
+  apiFetch<{ items: InventoryRow[]; events: StockEvent[] }>(
+    `/inventory${pointId ? `?point_id=${encodeURIComponent(pointId)}` : ''}`,
+  )
+
+export type MapPoint = {
+  point_id: string
+  name: string
+  address: string
+  city: string
+  lat: number
+  lng: number
+  available_units: number
+  breakdown: Record<string, number>
+}
+
+export type MapShelter = {
+  shelter_id: string
+  name: string
+  address: string
+  city: string
+  lat: number
+  lng: number
+  tonight_min_c: number | null
+  shortfall: number
+  items_needed: Record<string, number>
+  urgency_color: 'red' | 'amber' | 'green'
+}
+
+export type MapVolunteer = {
+  claim_id: string
+  shelter_id: string
+  shelter_name: string
+  point_id: string
+  point_name: string
+  item_type: ItemType
+  quantity: number
+  status: ClaimStatus
+  lat: number
+  lng: number
+  updated_at: string
+  age_seconds: number
+}
+
+export type MapData = {
+  points: MapPoint[]
+  shelters: MapShelter[]
+  volunteers: MapVolunteer[]
+}
+
+export const getMapData = () => apiFetch<MapData>('/map')
+
+export const shareClaimLocation = (claimId: string, lat: number, lng: number) =>
+  apiFetch<null>(`/claims/${encodeURIComponent(claimId)}/location`, {
+    method: 'POST',
+    body: JSON.stringify({ lat, lng }),
+  })
+
+export type PlanItem = {
+  bundle_id: string
+  request_id: string
+  item_type: ItemType
+  quantity: number
+  point_id: string
+  point_name: string
+  shelter_id: string
+  shelter_name: string
+  tonight_min_c: number | null
+  trip_minutes: number
+  days_skipped: number
+  estimated: boolean
+  reason: string
+}
+
+export type PlanGap = {
+  request_id: string
+  shelter_id: string
+  shelter_name: string
+  item_type: ItemType
+  unmet_units: number
+  tonight_min_c: number | null
+  reason: string
+}
+
+export type PlanMetrics = {
+  trips: number
+  total_units: number
+  cold_units: number
+  total_minutes: number
+}
+
+export type PlanStopStep = {
+  kind: 'pickup' | 'drop'
+  claim_id: string
+  place_id: string
+  place_name: string
+}
+
+export type PlanResponse = {
+  simulation_label: string
+  trips_requested: number
+  estimated: boolean
+  summary: string
+  plan: PlanItem[]
+  metrics: PlanMetrics
+  gaps: PlanGap[]
+  baseline?: PlanItem[]
+  baseline_metrics?: PlanMetrics
+  active_stop_order?: PlanStopStep[]
+}
+
+export type OnRouteItem = {
+  bundle_id: string
+  request_id: string
+  item_type: ItemType
+  quantity: number
+  point_id: string
+  point_name: string
+  shelter_id: string
+  shelter_name: string
+  tonight_min_c: number | null
+  extra_minutes: number
+  score: number
+  estimated: boolean
+  stops: string[]
+  reason: string
+}
+
+export const getPlan = (trips = 10) => apiFetch<PlanResponse>(`/plan?trips=${trips}`)
+
+export const findOnRoute = (
+  start: { lat: number; lng: number },
+  end: { lat: number; lng: number },
+  departAt?: string,
+) =>
+  apiFetch<{ items: OnRouteItem[]; estimated: boolean }>('/plan/on-route', {
+    method: 'POST',
+    body: JSON.stringify({ start, end, ...(departAt ? { depart_at: departAt } : {}) }),
+  })

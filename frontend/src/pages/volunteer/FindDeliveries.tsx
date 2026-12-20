@@ -82,7 +82,15 @@ export default function FindDeliveries() {
 
   return (
     <div className="page">
-      <PageHeader title="Find deliveries" subtitle="Colder shelters and bigger loads rank higher" />
+      <PageHeader
+        title="Find deliveries"
+        subtitle="Colder shelters and bigger loads rank higher"
+        actions={
+          <Link className="action-link ghost" to="/volunteer/on-your-way">
+            Find one on my way
+          </Link>
+        }
+      />
       <AlertBanners />
 
       {active.length > 0 && (

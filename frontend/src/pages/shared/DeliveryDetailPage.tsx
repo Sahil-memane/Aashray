@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowRight, Building2, Check, CircleCheck, Eye, EyeOff, Lock, MapPin, Navigation, Undo2, Volume2 } from 'lucide-react'
 import {
@@ -7,6 +7,7 @@ import {
   getClaims,
   pickupClaim,
   releaseClaim,
+  shareClaimLocation,
   type Claim,
   type ClaimStatus,
 } from '../../api/client'
@@ -16,7 +17,7 @@ import { ActionButton, Banner, ClaimChip, EmptyState, Facts, PageHeader, Sheet, 
 import { useAppData } from '../../hooks/appData'
 import { useOnline } from '../../hooks/useOnline'
 import { useResource } from '../../hooks/useResource'
-import { formatWhen, itemName } from '../../lib/format'
+import { formatClock, formatWhen, itemName } from '../../lib/format'
 import { directionsUrl } from '../../lib/maps'
 import { deliveriesPath, homePath } from '../../lib/routes'
 
@@ -39,6 +40,55 @@ function steps(status: ClaimStatus): ('done' | 'current' | 'todo')[] {
   if (status === 'DELIVERED') return ['done', 'done', 'done']
   if (status === 'NEEDS_ATTENTION') return ['done', 'done', 'todo']
   return ['todo', 'todo', 'todo']
+}
+
+/** Opt-in, volunteer-only. Sends the position every 20 seconds while this page is open and the toggle is on. */
+function ShareLocation({ claimId }: { claimId: string }) {
+  const [on, setOn] = useState(false)
+  const [note, setNote] = useState('')
+  const stop = useRef(() => setOn(false))
+  useEffect(() => {
+    if (!on) return
+    const send = () => {
+      if (!navigator.geolocation) {
+        setNote('This device cannot share location.')
+        stop.current()
+        return
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          shareClaimLocation(claimId, pos.coords.latitude, pos.coords.longitude)
+            .then(() => setNote(`Shared at ${formatClock(Date.now())}. Only while this page is open.`))
+            .catch((err) => {
+              if (err instanceof ApiClientError && err.status === 429) return
+              setNote('Could not send your location right now.')
+            })
+        },
+        () => {
+          setNote('Location permission denied. Sharing stopped.')
+          stop.current()
+        },
+        { enableHighAccuracy: false, timeout: 8000, maximumAge: 15_000 },
+      )
+    }
+    send()
+    const id = window.setInterval(send, 20_000)
+    return () => window.clearInterval(id)
+  }, [on, claimId])
+  return (
+    <section className="card" aria-label="Share my location">
+      <div className="row-between">
+        <div>
+          <strong>Share my location</strong>
+          <p className="muted small">Optional. The shelter and coordinators see you on the live map while this delivery is active.</p>
+        </div>
+        <button type="button" className={on ? 'primary' : ''} aria-pressed={on} onClick={() => { setNote(''); setOn(!on) }}>
+          {on ? 'Stop sharing' : 'Share'}
+        </button>
+      </div>
+      {note && <p className="small muted" role="status">{note}</p>}
+    </section>
+  )
 }
 
 /** Caretaker-only. The code is rendered nowhere else, and can be hidden or read aloud. */
@@ -240,6 +290,8 @@ export default function DeliveryDetailPage() {
           </a>
         )}
       </section>
+
+      {isVolunteer && (claim.status === 'CLAIMED' || claim.status === 'PICKED_UP') && <ShareLocation claimId={claim.claim_id} />}
 
       {role === 'SHELTER' && active && claim.handoff_code && (
         <HandoffCode code={claim.handoff_code} />

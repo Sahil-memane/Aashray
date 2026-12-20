@@ -51,6 +51,39 @@
   .entry-form { min-height: 100dvh; align-content: start; padding-top: 24px; }
   .entry-brand-mobile { display: block; margin-bottom: 8px; }
 }
+.map-shell {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.map-canvas {
+  width: 100%;
+  height: min(62vh, 520px);
+}
+.map-pin {
+  min-height: 30px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.legend .dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  margin-right: 4px;
+}
 .health-page {
   width: min(100%, 620px);
   margin: 6vh auto;
@@ -58,3 +91,7 @@
   display: grid;
   gap: 20px;
 }
+
+.stops { padding-left: 24px; margin-bottom: 12px; }
+.stops li { display: list-item; padding: 4px; border: 0; }
+.summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }

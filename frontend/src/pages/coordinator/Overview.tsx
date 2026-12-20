@@ -51,6 +51,9 @@ export default function Overview() {
         <Link className="action-link ghost" to="/coordinator/places">
           <Building2 aria-hidden="true" /> Add a place
         </Link>
+          <Link className="action-link ghost" to="/coordinator/plan">
+            Open tonight&apos;s plan
+          </Link>
       </div>
 
       <section className="stack" aria-label="Needs attention">

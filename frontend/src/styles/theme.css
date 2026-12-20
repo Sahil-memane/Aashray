@@ -202,3 +202,7 @@ button.danger:hover { background: #fdd0cc; }
 .form-grid > button { justify-self: start; min-width: 200px; }
 .describe { border: 2px solid var(--pine-700); }
 .describe textarea { font-size: 1.0625rem; }
+
+/* map and planner pages (teammate) use .active on toggle buttons */
+.segmented button.active { background: var(--pine-900); color: #fff; border-color: var(--pine-900); }
+.map-shell { border-radius: var(--r-lg); border-color: var(--line); }

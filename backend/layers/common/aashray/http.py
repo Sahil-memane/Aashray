@@ -67,5 +67,7 @@ def dispatch(event, users, routes):
         logging.exception("Request failed")
         status = 500
         body = {"error": {"code": "INTERNAL", "message": "Request failed."}}
+    if status == 204:
+        return {"statusCode": 204, "headers": {"Content-Type": "application/json"}, "body": ""}
     return {"statusCode": status, "headers": {"Content-Type": "application/json"},
             "body": json.dumps(body, default=json_default)}

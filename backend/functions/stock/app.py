@@ -1,12 +1,14 @@
 from boto3.dynamodb.conditions import Key
 
+from aashray import inventory
 from aashray.authz import allowed
+from aashray.claims import _transact
 from aashray.db import get_consistent, new_id, query_all, scan_all, table, to_decimal, utc_now
 from aashray.http import ApiError, dispatch, parse_body, query_param
 from aashray.models import BUNDLE_STATUSES, CreateBundleBody, CreatePlaceBody
 
 
-def handle(event, users, points, bundles):
+def handle(event, users, points, bundles, inv_tables=None):
     def list_points(_request, _caller):
         items = [p for p in scan_all(points) if p.get("active", True)]
         items.sort(key=lambda p: p.get("name", "").lower())
@@ -58,7 +60,33 @@ def handle(event, users, points, bundles):
             "version": 1,
             "created_at": utc_now(),
         }
-        bundles.put_item(Item=item)
+        inv_name, events_name = inventory.table_names(inv_tables)
+        if inv_name and events_name:
+            tx = [
+                {
+                    "Put": {
+                        "TableName": bundles.name,
+                        "Item": item,
+                        "ConditionExpression": "attribute_not_exists(bundle_id)",
+                    }
+                }
+            ]
+            inventory.append_ops(
+                tx,
+                point_id=body.point_id,
+                item_type=body.item_type,
+                qty=body.quantity,
+                src=None,
+                dst="available",
+                event_type="RECEIVED",
+                actor=caller["user_id"],
+                bundle_id=item["bundle_id"],
+                inv_tables=(inv_name, events_name),
+            )
+            if _transact(tx):
+                raise ApiError(409, "BUNDLE_EXISTS", "Could not record bundle; try again.")
+        else:
+            bundles.put_item(Item=item)
         return 201, item
 
     return dispatch(event, users, {

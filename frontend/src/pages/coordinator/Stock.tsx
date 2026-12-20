@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { MapPin, Package } from 'lucide-react'
-import { createBundle, getBundles, ITEM_LABELS, type ItemType } from '../../api/client'
+import { createBundle, getBundles, getInventory, ITEM_LABELS, type ItemType } from '../../api/client'
 import {
   ActionButton,
   Async,
@@ -13,17 +13,95 @@ import {
   PageHeader,
   QuantityGroup,
   RefreshBar,
+  SkeletonRows,
 } from '../../components/ui'
 import { useAppData } from '../../hooks/appData'
 import { useOnline } from '../../hooks/useOnline'
 import { useResource } from '../../hooks/useResource'
 import { formatWhen, itemName } from '../../lib/format'
 
+const EVENT_LABEL: Record<string, string> = {
+  RECEIVED: 'Received',
+  CLAIMED: 'Claimed',
+  PICKED_UP: 'Picked up',
+  DELIVERED: 'Delivered',
+  RELEASED: 'Released',
+  RETURNED: 'Returned',
+}
+
+/** Per-station counts and the movement ledger. Keyed by station so a new filter starts a fresh load. */
+function InventoryBody({ pointId }: { pointId: string }) {
+  const { pointName } = useAppData()
+  const inventory = useResource(() => getInventory(pointId || undefined), { pollMs: 15_000 })
+  return (
+    <Async resource={inventory} what="inventory" skeleton={<SkeletonRows count={2} label="Loading inventory" />}>
+      {(data) => (
+        <>
+          {data.items.length === 0 ? (
+            <p className="muted">No inventory counts recorded yet.</p>
+          ) : (
+            <ul className="list">
+              {data.items.map((row) => (
+                <li key={`${row.point_id}#${row.item_type}`}>
+                  <div className="row-card">
+                    <div className="row-between">
+                      <div className="row-title">
+                        <ItemIcon type={row.item_type} />
+                        <span>
+                          {pointName(row.point_id)} · {ITEM_LABELS[row.item_type]}
+                        </span>
+                      </div>
+                      <span className="chip">Total {row.total}</span>
+                    </div>
+                    <QuantityGroup
+                      items={[
+                        { label: 'Available', value: row.available, emphasis: true },
+                        { label: 'Reserved', value: row.reserved },
+                        { label: 'In transit', value: row.in_transit },
+                        { label: 'Delivered', value: row.delivered },
+                      ]}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <h3>Stock ledger ({data.events.length})</h3>
+          {data.events.length === 0 ? (
+            <p className="muted">No stock movements recorded yet.</p>
+          ) : (
+            <ul className="list">
+              {data.events.map((ev) => (
+                <li key={`${ev.station}#${ev.sort_key}`}>
+                  <div className="row-card">
+                    <div className="row-between">
+                      <strong>
+                        {EVENT_LABEL[ev.type] ?? ev.type} · {itemName(ev.item_type, ev.quantity)}
+                      </strong>
+                      <span className="small muted">{formatWhen(ev.created_at)}</span>
+                    </div>
+                    <span className="small muted">
+                      {pointName(ev.point_id)}
+                      {ev.bundle_id ? ` · ${ev.bundle_id}` : ''}
+                      {ev.claim_id ? ` · claim ${ev.claim_id.slice(0, 8)}` : ''}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </Async>
+  )
+}
+
 export default function Stock() {
   const { points, pointName } = useAppData()
   const online = useOnline()
   const bundles = useResource(() => getBundles('AVAILABLE'), { pollMs: 10_000 })
   const [pointId, setPointId] = useState('')
+  const [station, setStation] = useState('')
   const [item, setItem] = useState<ItemType>('BLANKET')
   const [quantity, setQuantity] = useState(10)
   const [busy, setBusy] = useState(false)
@@ -176,6 +254,21 @@ export default function Stock() {
             </>
           )}
         </Async>
+      </section>
+
+      <section className="stack" aria-label="Station inventory">
+        <div className="card-head">
+          <h2>Station inventory</h2>
+          <select aria-label="Filter inventory by station" value={station} onChange={(e) => setStation(e.target.value)} style={{ width: 'auto', minWidth: '12rem' }}>
+            <option value="">All stations</option>
+            {points.map((p) => (
+              <option key={p.point_id} value={p.point_id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <InventoryBody key={station} pointId={station} />
       </section>
     </div>
   )
