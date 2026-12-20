@@ -334,3 +334,85 @@ export const shareClaimLocation = (claimId: string, lat: number, lng: number) =>
     method: 'POST',
     body: JSON.stringify({ lat, lng }),
   })
+
+export type PlanItem = {
+  bundle_id: string
+  request_id: string
+  item_type: ItemType
+  quantity: number
+  point_id: string
+  point_name: string
+  shelter_id: string
+  shelter_name: string
+  tonight_min_c: number | null
+  trip_minutes: number
+  days_skipped: number
+  estimated: boolean
+  reason: string
+}
+
+export type PlanGap = {
+  request_id: string
+  shelter_id: string
+  shelter_name: string
+  item_type: ItemType
+  unmet_units: number
+  tonight_min_c: number | null
+  reason: string
+}
+
+export type PlanMetrics = {
+  trips: number
+  total_units: number
+  cold_units: number
+  total_minutes: number
+}
+
+export type PlanStopStep = {
+  kind: 'pickup' | 'drop'
+  claim_id: string
+  place_id: string
+  place_name: string
+}
+
+export type PlanResponse = {
+  simulation_label: string
+  trips_requested: number
+  estimated: boolean
+  summary: string
+  plan: PlanItem[]
+  metrics: PlanMetrics
+  gaps: PlanGap[]
+  baseline?: PlanItem[]
+  baseline_metrics?: PlanMetrics
+  active_stop_order?: PlanStopStep[]
+}
+
+export type OnRouteItem = {
+  bundle_id: string
+  request_id: string
+  item_type: ItemType
+  quantity: number
+  point_id: string
+  point_name: string
+  shelter_id: string
+  shelter_name: string
+  tonight_min_c: number | null
+  extra_minutes: number
+  score: number
+  estimated: boolean
+  stops: string[]
+  reason: string
+}
+
+export const getPlan = (trips = 10) => apiFetch<PlanResponse>(`/plan?trips=${trips}`)
+
+export const findOnRoute = (
+  start: { lat: number; lng: number },
+  end: { lat: number; lng: number },
+  departAt?: string,
+) =>
+  apiFetch<{ items: OnRouteItem[]; estimated: boolean }>('/plan/on-route', {
+    method: 'POST',
+    body: JSON.stringify({ start, end, ...(departAt ? { depart_at: departAt } : {}) }),
+  })

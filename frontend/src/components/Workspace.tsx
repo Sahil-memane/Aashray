@@ -4,6 +4,7 @@ import {
   Bell,
   Boxes,
   Building2,
+  CalendarClock,
   ClipboardList,
   Copy,
   FlaskConical,
@@ -14,6 +15,7 @@ import {
   Menu,
   Navigation,
   Package,
+  Route,
   UserRound,
   X,
   type LucideIcon,
@@ -24,6 +26,8 @@ import VolunteerPage from '../pages/volunteer/VolunteerPage'
 import ShelterPage from '../pages/shelter/ShelterPage'
 import CoordinatorPage from '../pages/coordinator/CoordinatorPage'
 import LiveMapPage from '../pages/map/LiveMapPage'
+import OnYourWayPage from '../pages/planner/OnYourWayPage'
+import TonightPlanPage from '../pages/planner/TonightPlanPage'
 import NotificationBanner from './NotificationBanner'
 import Brand from './Brand'
 
@@ -64,6 +68,8 @@ export default function Workspace({ profile, logout }: { profile: Profile; logou
           screen('', 'Find deliveries', Navigation, <VolunteerPage view="find" />),
           screen('/deliveries', 'My deliveries', Package, <VolunteerPage view="deliveries" />),
           screen('/map', 'Map', MapPin, <LiveMapPage role={profile.role} />),
+          screen('/on-your-way', 'On your way', Route, <OnYourWayPage />),
+          screen('/plan', "Tonight's plan", CalendarClock, <TonightPlanPage role={profile.role} />),
         ]
       : profile.role === 'SHELTER'
         ? [
@@ -77,6 +83,7 @@ export default function Workspace({ profile, logout }: { profile: Profile; logou
             screen('/stock', 'Stock', Boxes, <CoordinatorPage tab="stock" />),
             screen('/requests', 'Requests', ClipboardList, <CoordinatorPage tab="requests" />),
             screen('/map', 'Map', MapPin, <LiveMapPage role={profile.role} />),
+            screen('/plan', "Tonight's plan", CalendarClock, <TonightPlanPage role={profile.role} />),
             screen('/places', 'Places & access', Building2, <CoordinatorPage tab="places" />),
             screen('/break-it', 'Break it', FlaskConical, <CoordinatorPage tab="break" />),
           ]

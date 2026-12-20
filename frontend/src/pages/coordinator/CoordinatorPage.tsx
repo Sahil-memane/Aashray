@@ -260,6 +260,7 @@ export default function CoordinatorPage({
               <div className="inline-edit">
                 <a href="#/coordinator/stock">Receive stock</a>
                 <a href="#/coordinator/places">Add a place</a>
+                <a href="#/coordinator/plan">Open tonight&apos;s plan</a>
               </div>
             </div>
             {flagged.length === 0 ? (

@@ -199,9 +199,12 @@ export default function VolunteerPage({ view }: { view: 'find' | 'deliveries' })
   return (
     <div className="panel-stack">
       <div className="row-between">
-        <a href={view === 'find' ? '#/volunteer/deliveries' : '#/volunteer'}>
-          {view === 'find' ? `My deliveries (${active.length})` : 'Find deliveries'}
-        </a>
+        <div className="inline-edit">
+          <a href={view === 'find' ? '#/volunteer/deliveries' : '#/volunteer'}>
+            {view === 'find' ? `My deliveries (${active.length})` : 'Find deliveries'}
+          </a>
+          <a href="#/volunteer/on-your-way">Find one on my way</a>
+        </div>
         <button type="button" disabled={loading} onClick={() => load()}>
           Refresh
         </button>
