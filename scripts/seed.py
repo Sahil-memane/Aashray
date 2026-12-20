@@ -1,4 +1,4 @@
-"""Idempotent seed script for Aashray demo data (6 shelters, 2 points, 15 bundles, 8 requests, 4 active volunteers)."""
+"""Idempotent seed script for Aashray demo data (6 shelters, 2 points, 18 bundles, 10 requests, 7 active volunteers)."""
 
 import argparse
 import os
@@ -87,6 +87,24 @@ VOLUNTEER_PINGS = [
         "volunteer_id": "demo-volunteer-5",
         "lat": Decimal("18.5450"),
         "lng": Decimal("73.8220"),
+    },
+    {
+        "claim_id": "c_vol_06",
+        "volunteer_id": "demo-volunteer-6",
+        "lat": Decimal("18.5245"),
+        "lng": Decimal("73.8412"),
+    },
+    {
+        "claim_id": "c_vol_07",
+        "volunteer_id": "demo-volunteer-7",
+        "lat": Decimal("18.5345"),
+        "lng": Decimal("73.8330"),
+    },
+    {
+        "claim_id": "c_vol_08",
+        "volunteer_id": "demo-volunteer-8",
+        "lat": Decimal("18.5415"),
+        "lng": Decimal("73.8290"),
     },
 ]
 
@@ -265,6 +283,9 @@ def main() -> None:
         {"user_id": "demo-volunteer-3", "name": "Priya Deshmukh (Demo Volunteer)", "role": "VOLUNTEER"},
         {"user_id": "demo-volunteer-4", "name": "Rohan Patil (Demo Volunteer)", "role": "VOLUNTEER"},
         {"user_id": "demo-volunteer-5", "name": "Meera Joshi (Demo Volunteer)", "role": "VOLUNTEER"},
+        {"user_id": "demo-volunteer-6", "name": "Kabir Sharma (Demo Volunteer)", "role": "VOLUNTEER"},
+        {"user_id": "demo-volunteer-7", "name": "Ananya Gokhale (Demo Volunteer)", "role": "VOLUNTEER"},
+        {"user_id": "demo-volunteer-8", "name": "Vikram Nair (Demo Volunteer)", "role": "VOLUNTEER"},
     ]
 
     bundles = [
@@ -286,6 +307,10 @@ def main() -> None:
         {"bundle_id": "b_14", "point_id": "pt_02", "item_type": "JACKET_ADULT", "quantity": 10, "status": "CLAIMED", "active_claim_id": "c_vol_04", "version": 2},
         # Completed delivery so Pimpri (sh_05) displays as Covered (green)
         {"bundle_id": "b_15", "point_id": "pt_02", "item_type": "SWEATER", "quantity": 10, "status": "DELIVERED", "active_claim_id": "c_vol_05", "version": 4},
+        # 3 additional active deliveries headed to Shivajinagar Night Shelter (sh_01)
+        {"bundle_id": "b_16", "point_id": "pt_02", "item_type": "SWEATER", "quantity": 10, "status": "PICKED_UP", "active_claim_id": "c_vol_06", "version": 3},
+        {"bundle_id": "b_17", "point_id": "pt_01", "item_type": "JACKET_CHILD", "quantity": 8, "status": "PICKED_UP", "active_claim_id": "c_vol_07", "version": 3},
+        {"bundle_id": "b_18", "point_id": "pt_02", "item_type": "JACKET_ADULT", "quantity": 10, "status": "CLAIMED", "active_claim_id": "c_vol_08", "version": 2},
     ]
 
     requests = [
@@ -326,8 +351,8 @@ def main() -> None:
             "request_id": "r_04",
             "shelter_id": "sh_01",
             "item_type": "JACKET_CHILD",
-            "quantity_needed": 10,
-            "quantity_committed": 0,
+            "quantity_needed": 18,
+            "quantity_committed": 8,
             "quantity_delivered": 0,
             "quantity_remaining": 10,
             "status": "OPEN",
@@ -377,6 +402,28 @@ def main() -> None:
             "quantity_remaining": 0,
             "status": "FULFILLED",
             "note": "Earlier intake covered",
+        },
+        {
+            "request_id": "r_09",
+            "shelter_id": "sh_01",
+            "item_type": "SWEATER",
+            "quantity_needed": 25,
+            "quantity_committed": 10,
+            "quantity_delivered": 0,
+            "quantity_remaining": 15,
+            "status": "OPEN",
+            "note": "Night arrivals needing warm sweaters",
+        },
+        {
+            "request_id": "r_10",
+            "shelter_id": "sh_01",
+            "item_type": "JACKET_ADULT",
+            "quantity_needed": 22,
+            "quantity_committed": 10,
+            "quantity_delivered": 0,
+            "quantity_remaining": 12,
+            "status": "OPEN",
+            "note": "Heavy jackets for outdoor sleepers",
         },
     ]
 
@@ -462,6 +509,57 @@ def main() -> None:
             "handoff_code": "1503",
             "failed_code_attempts": 0,
             "version": 3,
+            "is_demo": False,
+            "created_at": now,
+            "expires_at": expires_at,
+        },
+        {
+            "claim_id": "c_vol_06",
+            "bundle_id": "b_16",
+            "request_id": "r_09",
+            "volunteer_id": "demo-volunteer-6",
+            "point_id": "pt_02",
+            "shelter_id": "sh_01",
+            "item_type": "SWEATER",
+            "quantity": 10,
+            "status": "PICKED_UP",
+            "handoff_code": "3579",
+            "failed_code_attempts": 0,
+            "version": 2,
+            "is_demo": False,
+            "created_at": now,
+            "expires_at": expires_at,
+        },
+        {
+            "claim_id": "c_vol_07",
+            "bundle_id": "b_17",
+            "request_id": "r_04",
+            "volunteer_id": "demo-volunteer-7",
+            "point_id": "pt_01",
+            "shelter_id": "sh_01",
+            "item_type": "JACKET_CHILD",
+            "quantity": 8,
+            "status": "PICKED_UP",
+            "handoff_code": "8142",
+            "failed_code_attempts": 0,
+            "version": 2,
+            "is_demo": False,
+            "created_at": now,
+            "expires_at": expires_at,
+        },
+        {
+            "claim_id": "c_vol_08",
+            "bundle_id": "b_18",
+            "request_id": "r_10",
+            "volunteer_id": "demo-volunteer-8",
+            "point_id": "pt_02",
+            "shelter_id": "sh_01",
+            "item_type": "JACKET_ADULT",
+            "quantity": 10,
+            "status": "CLAIMED",
+            "handoff_code": "5906",
+            "failed_code_attempts": 0,
+            "version": 1,
             "is_demo": False,
             "created_at": now,
             "expires_at": expires_at,
