@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeftRight, MapPin } from 'lucide-react'
-import { Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from 'maplibre-gl'
+import { ArrowLeftRight, Flag, LocateFixed, MapPin, Navigation, Search } from 'lucide-react'
+import { type GeoJSONSource, Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from 'maplibre-gl'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import {
@@ -54,6 +54,20 @@ function defaultIstTime(): string {
   return `${hh}:${mm}`
 }
 
+function buildLineGeoJson(sLng: number, sLat: number, eLng: number, eLat: number) {
+  return {
+    type: 'Feature' as const,
+    properties: {},
+    geometry: {
+      type: 'LineString' as const,
+      coordinates: [
+        [sLng, sLat],
+        [eLng, eLat],
+      ],
+    },
+  }
+}
+
 export default function OnYourWayPage() {
   const mapKey = import.meta.env.VITE_MAP_KEY ?? ''
   const [fromId, setFromId] = useState('kothrud')
@@ -65,7 +79,6 @@ export default function OnYourWayPage() {
   const [departTime, setDepartTime] = useState(defaultIstTime)
   const [maxDetour, setMaxDetour] = useState<number>(10)
   const [pickTarget, setPickTarget] = useState<'start' | 'end'>('start')
-  const [showMapPicker, setShowMapPicker] = useState(Boolean(mapKey))
   const [mapData, setMapData] = useState<MapData>({ points: [], shelters: [], volunteers: [] })
 
   const [items, setItems] = useState<OnRouteItem[]>([])
@@ -82,24 +95,50 @@ export default function OnYourWayPage() {
   const mapRef = useRef<MapLibreMap | null>(null)
   const markersRef = useRef<Marker[]>([])
   const pickTargetRef = useRef<'start' | 'end'>(pickTarget)
+  const coordsRef = useRef({ startLng, startLat, endLng, endLat })
+
   useEffect(() => {
     pickTargetRef.current = pickTarget
   }, [pickTarget])
+
+  useEffect(() => {
+    coordsRef.current = { startLng, startLat, endLng, endLat }
+  }, [startLng, startLat, endLng, endLat])
 
   useEffect(() => {
     void getMapData().then(setMapData).catch(() => {})
   }, [])
 
   useEffect(() => {
-    if (!showMapPicker || !mapKey || !mapContainerRef.current || mapRef.current) return
+    if (!mapKey || !mapContainerRef.current || mapRef.current) return
     const styleUrl = `https://maps.geo.ap-south-1.amazonaws.com/v2/styles/Standard/descriptor?key=${encodeURIComponent(mapKey)}`
     const instance = new MapLibreMap({
       container: mapContainerRef.current,
       style: styleUrl,
       center: [73.8567, 18.5204],
-      zoom: 11.0,
+      zoom: 11.2,
     })
     instance.addControl(new NavigationControl({ showCompass: false }), 'top-right')
+    instance.on('load', () => {
+      const c = coordsRef.current
+      if (!instance.getSource('trip-corridor')) {
+        instance.addSource('trip-corridor', {
+          type: 'geojson',
+          data: buildLineGeoJson(c.startLng, c.startLat, c.endLng, c.endLat),
+        })
+        instance.addLayer({
+          id: 'trip-corridor-line',
+          type: 'line',
+          source: 'trip-corridor',
+          paint: {
+            'line-color': '#1D4ED8',
+            'line-width': 3,
+            'line-dasharray': [2, 2],
+            'line-opacity': 0.85,
+          },
+        })
+      }
+    })
     instance.on('click', (ev) => {
       const lat = Number(ev.lngLat.lat.toFixed(4))
       const lng = Number(ev.lngLat.lng.toFixed(4))
@@ -120,11 +159,11 @@ export default function OnYourWayPage() {
       instance.remove()
       mapRef.current = null
     }
-  }, [showMapPicker, mapKey])
+  }, [mapKey])
 
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !showMapPicker) return
+    if (!map) return
     markersRef.current.forEach((m) => m.remove())
     markersRef.current = []
 
@@ -138,14 +177,19 @@ export default function OnYourWayPage() {
     }
 
     for (const pt of mapData.points) {
-      addMarker(pt.lng, pt.lat, '#155443', `P:${pt.available_units}`, pt.name)
+      addMarker(pt.lng, pt.lat, '#0E5A43', `P:${pt.available_units}`, pt.name)
     }
     for (const sh of mapData.shelters) {
-      addMarker(sh.lng, sh.lat, '#64748b', `S:${sh.shortfall}`, sh.name)
+      addMarker(sh.lng, sh.lat, '#5B6660', `S:${sh.shortfall}`, sh.name)
     }
-    addMarker(startLng, startLat, '#1d4ed8', 'Start', `Start (${startLat}, ${startLng})`)
-    addMarker(endLng, endLat, '#b45309', 'Dest', `Destination (${endLat}, ${endLng})`)
-  }, [showMapPicker, mapData, startLat, startLng, endLat, endLng])
+    addMarker(startLng, startLat, '#1D4ED8', 'Start', `Start (${startLat}, ${startLng})`)
+    addMarker(endLng, endLat, '#B45309', 'Dest', `Destination (${endLat}, ${endLng})`)
+
+    const src = map.getSource('trip-corridor') as GeoJSONSource | undefined
+    if (src) {
+      src.setData(buildLineGeoJson(startLng, startLat, endLng, endLat))
+    }
+  }, [mapData, startLat, startLng, endLat, endLng])
 
   function selectPlace(which: 'from' | 'to', id: string) {
     const found = PLACES.find((p) => p.id === id)
@@ -255,38 +299,33 @@ export default function OnYourWayPage() {
           <div>
             <h3>Find a delivery along a trip you are already making</h3>
             <p className="muted small">
-              Computes road legs via Amazon Location Service without storing your origin or destination.
+              Computes live road detours via Amazon Location Service. Origin and destination are never saved.
             </p>
           </div>
-          {mapKey && (
-            <button type="button" onClick={() => setShowMapPicker((v) => !v)}>
-              <MapPin aria-hidden="true" /> {showMapPicker ? 'Hide map picker' : 'Pick on map'}
-            </button>
-          )}
+          <span className="chip info">
+            <Navigation aria-hidden="true" /> Live road routing
+          </span>
         </div>
 
-        <div className="segmented" aria-label="Popular Pune route presets">
-          {PRESETS.map((p) => {
-            const active = fromId === p.fromId && toId === p.toId
-            return (
-              <button
-                key={p.label}
-                type="button"
-                aria-pressed={active}
-                onClick={() => applyPreset(p.fromId, p.toId)}
-              >
-                {p.label}
-              </button>
-            )
-          })}
-          <button type="button" onClick={useCurrentStart}>
-            Use my location as start
-          </button>
-        </div>
+        <form className="route-builder" onSubmit={onSearch}>
+          <div className="route-presets segmented" aria-label="Popular Pune route presets">
+            {PRESETS.map((p) => {
+              const active = fromId === p.fromId && toId === p.toId
+              return (
+                <button
+                  key={p.label}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => applyPreset(p.fromId, p.toId)}
+                >
+                  {p.label}
+                </button>
+              )
+            })}
+          </div>
 
-        <form className="form-grid" onSubmit={onSearch}>
-          <div className="inline-edit" style={{ alignItems: 'end' }}>
-            <label style={{ flex: '1 1 180px' }}>
+          <div className="route-endpoints">
+            <label>
               From area
               <select value={fromId} onChange={(e) => selectPlace('from', e.target.value)}>
                 {PLACES.map((p) => (
@@ -297,10 +336,17 @@ export default function OnYourWayPage() {
                 <option value="custom">Custom / Map pin ({startLat}, {startLng})</option>
               </select>
             </label>
-            <button type="button" aria-label="Swap start and destination" onClick={swapEnds}>
+
+            <button
+              type="button"
+              className="route-swap"
+              aria-label="Swap start and destination"
+              onClick={swapEnds}
+            >
               <ArrowLeftRight aria-hidden="true" /> Swap
             </button>
-            <label style={{ flex: '1 1 180px' }}>
+
+            <label>
               To area
               <select value={toId} onChange={(e) => selectPlace('to', e.target.value)}>
                 {PLACES.map((p) => (
@@ -313,42 +359,14 @@ export default function OnYourWayPage() {
             </label>
           </div>
 
-          {showMapPicker && mapKey && (
-            <div className="panel-stack">
-              <div className="row-between">
-                <div className="segmented" role="group" aria-label="Map tap mode">
-                  <button
-                    type="button"
-                    aria-pressed={pickTarget === 'start'}
-                    onClick={() => setPickTarget('start')}
-                  >
-                    Tap map: Set Start
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={pickTarget === 'end'}
-                    onClick={() => setPickTarget('end')}
-                  >
-                    Tap map: Set Destination
-                  </button>
-                </div>
-                <span className="muted small">Tap anywhere on the map to move pin</span>
-              </div>
-              <div className="map-shell">
-                <div ref={mapContainerRef} className="map-canvas" style={{ height: '280px' }} />
-              </div>
-            </div>
-          )}
-
-          <div className="inline-edit" style={{ alignItems: 'end' }}>
-            <label style={{ flex: '1 1 160px' }}>
+          <div className="route-options">
+            <label className="route-time">
               Depart at (IST)
               <input type="time" value={departTime} onChange={(e) => setDepartTime(e.target.value)} />
             </label>
-            <div style={{ flex: '2 1 220px' }}>
-              <span className="small muted" style={{ display: 'block', marginBottom: '6px' }}>
-                Max detour added
-              </span>
+
+            <div className="route-detour">
+              <span className="route-detour-label">Max detour added</span>
               <div className="segmented" role="group" aria-label="Maximum extra detour minutes">
                 {DETOUR_OPTIONS.map((mins) => (
                   <button
@@ -364,12 +382,53 @@ export default function OnYourWayPage() {
             </div>
           </div>
 
-          <details>
-            <summary className="small muted">Custom coordinates ({startLat}, {startLng} -&gt; {endLat}, {endLng})</summary>
-            <div className="form-grid" style={{ marginTop: '10px' }}>
-              <div className="inline-edit">
-                <label style={{ flex: '1 1 140px' }}>
-                  Start latitude
+          {mapKey && (
+            <div className="route-map-wrap">
+              <div className="route-map-controls" role="group" aria-label="Select start or destination on map">
+                <button
+                  type="button"
+                  className="mode-start"
+                  aria-pressed={pickTarget === 'start'}
+                  onClick={() => setPickTarget('start')}
+                >
+                  <MapPin aria-hidden="true" /> Set start
+                </button>
+                <button
+                  type="button"
+                  className="mode-end"
+                  aria-pressed={pickTarget === 'end'}
+                  onClick={() => setPickTarget('end')}
+                >
+                  <Flag aria-hidden="true" /> Set destination
+                </button>
+                <button type="button" onClick={useCurrentStart}>
+                  <LocateFixed aria-hidden="true" /> My location
+                </button>
+              </div>
+
+              <div ref={mapContainerRef} className="route-map-canvas" />
+
+              <div className="route-map-hint">
+                <span>
+                  Click anywhere on the map to place <strong>{pickTarget === 'start' ? 'Start' : 'Destination'}</strong>
+                </span>
+                <span className="muted">P = Pickup · S = Shelter</span>
+              </div>
+            </div>
+          )}
+
+          <div className="route-submit-row">
+            <button className="primary" disabled={loading}>
+              <Search aria-hidden="true" />
+              {loading ? 'Calculating road detours...' : 'Find deliveries on my way'}
+            </button>
+            <details>
+              <summary className="small muted">
+                Coordinates ({startLat}, {startLng} -&gt; {endLat}, {endLng})
+              </summary>
+              <div className="inline-edit" style={{ marginTop: '10px' }}>
+                <label style={{ flex: '1 1 120px' }}>
+                  Start lat
                   <input
                     type="number"
                     step="0.0001"
@@ -383,8 +442,8 @@ export default function OnYourWayPage() {
                     required
                   />
                 </label>
-                <label style={{ flex: '1 1 140px' }}>
-                  Start longitude
+                <label style={{ flex: '1 1 120px' }}>
+                  Start lng
                   <input
                     type="number"
                     step="0.0001"
@@ -398,10 +457,8 @@ export default function OnYourWayPage() {
                     required
                   />
                 </label>
-              </div>
-              <div className="inline-edit">
-                <label style={{ flex: '1 1 140px' }}>
-                  Destination latitude
+                <label style={{ flex: '1 1 120px' }}>
+                  Dest lat
                   <input
                     type="number"
                     step="0.0001"
@@ -415,8 +472,8 @@ export default function OnYourWayPage() {
                     required
                   />
                 </label>
-                <label style={{ flex: '1 1 140px' }}>
-                  Destination longitude
+                <label style={{ flex: '1 1 120px' }}>
+                  Dest lng
                   <input
                     type="number"
                     step="0.0001"
@@ -431,12 +488,8 @@ export default function OnYourWayPage() {
                   />
                 </label>
               </div>
-            </div>
-          </details>
-
-          <button className="primary" disabled={loading}>
-            {loading ? 'Calculating road detours...' : 'Find deliveries on my way'}
-          </button>
+            </details>
+          </div>
         </form>
       </section>
 
@@ -482,7 +535,7 @@ export default function OnYourWayPage() {
               {items.map((item) => {
                 const pair = `${item.bundle_id}:${item.request_id}`
                 return (
-                  <li key={pair}>
+                  <li key={pair} className="row-card">
                     <div className="row-between">
                       <strong>
                         {item.quantity} x {ITEM_LABELS[item.item_type]} -&gt; {item.shelter_name}
