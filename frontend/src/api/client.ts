@@ -73,6 +73,37 @@ export class ApiClientError extends Error {
   }
 }
 
+export type ClaimStatus = 'CLAIMED' | 'PICKED_UP' | 'DELIVERED' | 'RELEASED' | 'NEEDS_ATTENTION'
+
+export type Claim = {
+  claim_id: string
+  bundle_id: string
+  request_id: string
+  volunteer_id: string
+  shelter_id: string
+  point_id: string
+  item_type: ItemType
+  quantity: number
+  status: ClaimStatus
+  handoff_code?: string // only sent to the receiving caretaker and coordinators
+  failed_code_attempts: number
+  reroute_reason?: string
+  expires_at: string
+  created_at: string
+}
+
+export type StressResult = {
+  attempts: number
+  winners: number
+  rejected: number
+  throttled: number
+  errors: number
+  claims_stored: number
+  double_bookings: number
+  verified: boolean
+  duration_ms: number
+}
+
 async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = (await fetchAuthSession()).tokens?.accessToken
   if (!token) throw new ApiClientError(401, 'UNAUTHENTICATED', 'Sign in to continue.')
@@ -133,4 +164,83 @@ export const updateRequest = (
   apiFetch<ShelterRequest>(`/requests/${encodeURIComponent(requestId)}`, {
     method: 'PATCH',
     body: JSON.stringify(data),
+  })
+
+// A fresh Idempotency-Key per tap. Retrying the SAME tap reuses the key (see VolunteerPage),
+// so a flaky network can never create two claims.
+export const createClaim = (bundleId: string, requestId: string, idempotencyKey: string) =>
+  apiFetch<Claim>('/claims', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify({ bundle_id: bundleId, request_id: requestId }),
+  })
+
+export const runStressTest = (attempts: number) =>
+  apiFetch<StressResult>('/demo/stress', { method: 'POST', body: JSON.stringify({ attempts }) })
+
+export const getClaims = (status?: ClaimStatus) =>
+  apiFetch<{ items: Claim[] }>(`/claims${status ? `?status=${status}` : ''}`).then((d) => d.items)
+
+const claimPath = (id: string, action: string) => `/claims/${encodeURIComponent(id)}/${action}`
+
+export const pickupClaim = (id: string) => apiFetch<Claim>(claimPath(id, 'pickup'), { method: 'POST' })
+
+export const deliverClaim = (id: string, handoffCode: string) =>
+  apiFetch<Claim>(claimPath(id, 'deliver'), {
+    method: 'POST',
+    body: JSON.stringify({ handoff_code: handoffCode }),
+  })
+
+export const releaseClaim = (id: string, reason?: string) =>
+  apiFetch<Claim>(claimPath(id, 'release'), {
+    method: 'POST',
+    ...(reason ? { body: JSON.stringify({ reason }) } : {}),
+  })
+
+export type Match = {
+  bundle_id: string
+  request_id: string
+  item_type: ItemType
+  quantity: number
+  point_id: string
+  point_name: string
+  point_lat: number
+  point_lng: number
+  shelter_id: string
+  shelter_name: string
+  shelter_lat: number
+  shelter_lng: number
+  quantity_short: number
+  tonight_min_c: number | null
+  score: number
+  distance_km: number
+  trip_minutes: number
+  estimated: boolean
+  reason: string
+}
+
+export const getMatches = (origin?: { lat: number; lng: number }) =>
+  apiFetch<{ items: Match[]; located: boolean }>(
+    `/matches${origin ? `?lat=${origin.lat}&lng=${origin.lng}` : ''}`,
+  )
+
+export type AppNotification = {
+  id: string
+  type: 'REROUTE' | 'RELEASED' | 'HANDED_OFF' | 'URGENT'
+  message: string
+  claim_id?: string
+  can_decline?: boolean // true for a redirect the volunteer may refuse
+  read: boolean
+  sort_key: string
+}
+
+export const getNotifications = (since?: string) =>
+  apiFetch<{ items: AppNotification[] }>(
+    `/notifications${since ? `?since=${encodeURIComponent(since)}` : ''}`,
+  ).then((d) => d.items)
+
+export const markNotificationRead = (id: string) =>
+  apiFetch<{ id: string; read: boolean }>('/notifications/read', {
+    method: 'POST',
+    body: JSON.stringify({ id }),
   })

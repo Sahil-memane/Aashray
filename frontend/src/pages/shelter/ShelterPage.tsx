@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import {
   createRequest,
+  getClaims,
+  getCollectionPoints,
   getRequests,
   ITEM_LABELS,
   updateRequest,
+  type Claim,
+  type CollectionPoint,
   type ItemType,
   type Profile,
   type ShelterRequest,
 } from '../../api/client'
+import { usePolling } from '../../hooks/usePolling'
 
 export default function ShelterPage({ profile }: { profile: Profile }) {
   const [requests, setRequests] = useState<ShelterRequest[]>([])
@@ -17,6 +22,9 @@ export default function ShelterPage({ profile }: { profile: Profile }) {
   const [statusMsg, setStatusMsg] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editQty, setEditQty] = useState<number>(0)
+  const [claims, setClaims] = useState<Claim[]>([])
+  const [points, setPoints] = useState<CollectionPoint[]>([])
+  const [claimsLoaded, setClaimsLoaded] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -33,6 +41,30 @@ export default function ShelterPage({ profile }: { profile: Profile }) {
   useEffect(() => {
     void load()
   }, [load])
+
+  const loadIncoming = useCallback(async () => {
+    try {
+      const [c, p] = await Promise.all([getClaims(), getCollectionPoints()])
+      setClaims(c)
+      setPoints(p)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not refresh incoming deliveries.')
+    } finally {
+      setClaimsLoaded(true)
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadIncoming()
+  }, [loadIncoming])
+  usePolling(() => {
+    void loadIncoming()
+    void getRequests('OPEN').then(setRequests).catch(() => {})
+  }, 5000)
+
+  const incoming = claims.filter((c) => c.status === 'CLAIMED' || c.status === 'PICKED_UP' || c.status === 'NEEDS_ATTENTION')
+  const delivered = claims.filter((c) => c.status === 'DELIVERED')
+  const pointName = (id: string) => points.find((p) => p.point_id === id)?.name ?? id
 
   async function onCreate(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -96,6 +128,42 @@ export default function ShelterPage({ profile }: { profile: Profile }) {
     <div className="panel-stack">
       {error && <p className="banner error" role="alert">{error}</p>}
       {statusMsg && <p className="banner ok" role="status">{statusMsg}</p>}
+
+      <section className="card">
+        <h3>Incoming Deliveries ({incoming.length})</h3>
+        {!claimsLoaded ? (
+          <p className="muted">Loading incoming deliveries...</p>
+        ) : incoming.length === 0 ? (
+          <p className="muted">No volunteers are on their way right now.</p>
+        ) : (
+          <ul className="item-list">
+            {incoming.map((c) => (
+              <li key={c.claim_id}>
+                <strong>{c.quantity} × {ITEM_LABELS[c.item_type]}</strong>
+                <span>
+                  <span className="badge">
+                    {c.status === 'CLAIMED' ? 'Volunteer assigned' : c.status === 'PICKED_UP' ? 'On the way' : 'Needs attention'}
+                  </span>{' '}
+                  From {pointName(c.point_id)}
+                </span>
+                {c.status !== 'NEEDS_ATTENTION' && c.handoff_code && (
+                  <>
+                    <span className="muted small">Give this code to the volunteer only when the items arrive:</span>
+                    <strong aria-label={`Handoff code ${c.handoff_code.split('').join(' ')}`}
+                      style={{ fontSize: '2rem', letterSpacing: '.4rem' }}>{c.handoff_code}</strong>
+                  </>
+                )}
+                {c.status === 'NEEDS_ATTENTION' && (
+                  <span className="muted small">This delivery is delayed. A coordinator is arranging it.</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {delivered.length > 0 && (
+          <p className="muted small">Received so far: {delivered.reduce((n, c) => n + c.quantity, 0)} items in {delivered.length} deliveries.</p>
+        )}
+      </section>
 
       <section className="card">
         <h3>Request Warm Items</h3>

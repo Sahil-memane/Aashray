@@ -4,16 +4,22 @@ import {
   createCollectionPoint,
   createShelter,
   getBundles,
+  getClaims,
   getCollectionPoints,
   getRequests,
+  releaseClaim,
   getShelters,
+  runStressTest,
   ITEM_LABELS,
   type Bundle,
+  type Claim,
   type CollectionPoint,
   type ItemType,
   type Shelter,
   type ShelterRequest,
+  type StressResult,
 } from '../../api/client'
+import { usePolling } from '../../hooks/usePolling'
 
 export default function CoordinatorPage() {
   const [shelters, setShelters] = useState<Shelter[]>([])
@@ -24,7 +30,9 @@ export default function CoordinatorPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [statusMsg, setStatusMsg] = useState('')
-  const [tab, setTab] = useState<'stock' | 'places'>('stock')
+  const [tab, setTab] = useState<'stock' | 'places' | 'exceptions' | 'break'>('stock')
+  const [claims, setClaims] = useState<Claim[]>([])
+  const [stress, setStress] = useState<StressResult | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -106,6 +114,54 @@ export default function CoordinatorPage() {
     }
   }
 
+  const loadClaims = useCallback(async () => {
+    try {
+      setClaims(await getClaims())
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not refresh deliveries.')
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadClaims()
+  }, [loadClaims])
+  usePolling(loadClaims, 5000)
+
+  async function onRelease(claim: Claim) {
+    setBusy(true)
+    setError('')
+    setStatusMsg('')
+    try {
+      await releaseClaim(claim.claim_id, 'Released by coordinator')
+      setStatusMsg('Claim released. The bundle is available again and the shelter need is reopened.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not release the claim.')
+    } finally {
+      setBusy(false)
+      void loadClaims()
+      void load()
+    }
+  }
+
+  const flagged = claims.filter((c) => c.status === 'NEEDS_ATTENTION')
+  const inProgress = claims.filter((c) => c.status === 'CLAIMED' || c.status === 'PICKED_UP')
+
+  async function onBreakIt(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const attempts = Number(new FormData(e.currentTarget).get('attempts'))
+    setBusy(true)
+    setError('')
+    setStatusMsg('')
+    setStress(null)
+    try {
+      setStress(await runStressTest(attempts))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'The stress test failed.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const pointName = (id: string) => points.find((p) => p.point_id === id)?.name ?? id
   const shelterName = (id: string) => shelters.find((s) => s.shelter_id === id)?.name ?? id
 
@@ -118,6 +174,12 @@ export default function CoordinatorPage() {
         <button type="button" className={tab === 'places' ? 'active' : ''} onClick={() => setTab('places')}>
           Shelters &amp; Points
         </button>
+        <button type="button" className={tab === 'exceptions' ? 'active' : ''} onClick={() => setTab('exceptions')}>
+          Exceptions{flagged.length > 0 ? ` (${flagged.length})` : ''}
+        </button>
+        <button type="button" className={tab === 'break' ? 'active' : ''} onClick={() => setTab('break')}>
+          Break it
+        </button>
         <button type="button" disabled={loading || busy} onClick={load}>
           Refresh
         </button>
@@ -126,7 +188,75 @@ export default function CoordinatorPage() {
       {error && <p className="banner error" role="alert">{error}</p>}
       {statusMsg && <p className="banner ok" role="status">{statusMsg}</p>}
 
-      {tab === 'stock' ? (
+      {tab === 'exceptions' ? (
+        <>
+          <section className="card">
+            <h3>Needs Attention ({flagged.length})</h3>
+            {flagged.length === 0 ? (
+              <p className="muted">No flagged deliveries.</p>
+            ) : (
+              <ul className="item-list">
+                {flagged.map((c) => (
+                  <li key={c.claim_id}>
+                    <strong>{c.quantity} × {ITEM_LABELS[c.item_type]} → {shelterName(c.shelter_id)}</strong>
+                    <span>From {pointName(c.point_id)}{c.reroute_reason ? ` · ${c.reroute_reason}` : ''}</span>
+                    <span className="muted small">Release only after the bundle is physically back at the collection point.</span>
+                    <button type="button" className="primary" disabled={busy} onClick={() => onRelease(c)}>
+                      Bundle is back: release
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          <section className="card">
+            <h3>Deliveries In Progress ({inProgress.length})</h3>
+            {inProgress.length === 0 ? (
+              <p className="muted">Nothing in progress.</p>
+            ) : (
+              <ul className="item-list">
+                {inProgress.map((c) => (
+                  <li key={c.claim_id}>
+                    <strong>{c.quantity} × {ITEM_LABELS[c.item_type]} → {shelterName(c.shelter_id)}</strong>
+                    <span><span className="badge">{c.status.replace('_', ' ')}</span> From {pointName(c.point_id)}</span>
+                    {c.status === 'CLAIMED' && (
+                      <button type="button" disabled={busy} onClick={() => onRelease(c)}>Release claim</button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
+      ) : tab === 'break' ? (
+        <section className="card">
+          <h3>Break it: competing claims on one bundle</h3>
+          <p className="muted small">
+            Creates a hidden demo bundle, fires all attempts at once from one server function, then checks
+            the database. Attempts are simulated claimants, not real users.
+          </p>
+          <form className="form-grid" onSubmit={onBreakIt}>
+            <label>
+              Attempts (2–500)
+              <input name="attempts" type="number" min={2} max={500} defaultValue={50} required />
+            </label>
+            <button className="primary" disabled={busy}>{busy ? 'Running...' : 'Run stress test'}</button>
+          </form>
+          {stress && (
+            <ul className="item-list" aria-live="polite">
+              <li>
+                <strong>{stress.winners} winner · {stress.rejected} rejected · {stress.double_bookings} double bookings</strong>
+                <span>
+                  {stress.attempts} attempts in {stress.duration_ms} ms · {stress.throttled} throttled · {stress.errors} errors
+                </span>
+                <span className={stress.verified ? 'badge' : 'banner error'}>
+                  {stress.verified ? 'Database check passed: exactly one claim stored' : 'Database check FAILED'}
+                </span>
+              </li>
+            </ul>
+          )}
+        </section>
+      ) : tab === 'stock' ? (
         <>
           <section className="card">
             <h3>Record Incoming Stock Bundle</h3>
