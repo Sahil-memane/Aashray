@@ -1,3 +1,5 @@
+import os
+
 from boto3.dynamodb.conditions import Key
 
 from aashray.authz import allowed
@@ -8,6 +10,16 @@ from aashray.http import ApiError, dispatch, parse_body, query_param
 from aashray.models import CreateClaimBody, DeliverBody, ReleaseBody
 
 STATUSES = ("CLAIMED", "PICKED_UP", "DELIVERED", "RELEASED", "NEEDS_ATTENTION")
+
+
+def clear_location(claim_id: str) -> None:
+    loc_table = os.environ.get("VOLUNTEER_LOCATIONS_TABLE")
+    if not loc_table:
+        return
+    try:
+        table("VOLUNTEER_LOCATIONS_TABLE").delete_item(Key={"claim_id": claim_id})
+    except Exception:
+        pass
 
 
 def handle(event, users, bundles, requests, claims):
@@ -77,16 +89,20 @@ def handle(event, users, bundles, requests, claims):
         claim_id = claim_id_of(request)
         own_only(caller, authorize(caller, "deliverClaim", claim_id))
         body = parse_body(request, DeliverBody)
-        return public_claim(deliver_claim(claim_id, caller["user_id"], body.handoff_code,
-                                          tables=(bundles, requests, claims)), caller["role"])
+        result = public_claim(deliver_claim(claim_id, caller["user_id"], body.handoff_code,
+                                            tables=(bundles, requests, claims)), caller["role"])
+        clear_location(claim_id)
+        return result
 
     def release(request, caller):
         claim_id = claim_id_of(request)
         authorize(caller, "releaseClaim", claim_id)
         raw = request.get("body")
         body = parse_body(request, ReleaseBody) if raw else ReleaseBody()
-        return public_claim(release_claim(claim_id, caller, body.reason,
-                                          tables=(bundles, requests, claims)), caller["role"])
+        result = public_claim(release_claim(claim_id, caller, body.reason,
+                                            tables=(bundles, requests, claims)), caller["role"])
+        clear_location(claim_id)
+        return result
 
     return dispatch(event, users, {
         "POST /claims": post_claim,

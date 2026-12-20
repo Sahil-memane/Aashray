@@ -1,11 +1,12 @@
 permit (principal in Aashray::Role::"coordinator", action, resource);
 
 permit (principal in Aashray::Role::"volunteer",
-        action in [Aashray::Action::"claimBundle", Aashray::Action::"listMatches"], resource);
+        action in [Aashray::Action::"claimBundle", Aashray::Action::"listMatches",
+                   Aashray::Action::"viewInventory", Aashray::Action::"viewMap"], resource);
 
 permit (principal in Aashray::Role::"volunteer",
         action in [Aashray::Action::"pickupClaim", Aashray::Action::"deliverClaim",
-                   Aashray::Action::"releaseClaim"], resource)
+                   Aashray::Action::"releaseClaim", Aashray::Action::"shareLocation"], resource)
 when { resource has volunteer && resource.volunteer == principal };
 
 permit (principal in Aashray::Role::"shelter",
@@ -13,8 +14,5 @@ permit (principal in Aashray::Role::"shelter",
 when { resource has shelter_id && principal has shelter_id &&
        resource.shelter_id == principal.shelter_id };
 
-permit (principal in Aashray::Role::"volunteer",
-        action == Aashray::Action::"viewInventory", resource);
-
 permit (principal in Aashray::Role::"shelter",
-        action == Aashray::Action::"viewInventory", resource);
+        action in [Aashray::Action::"viewInventory", Aashray::Action::"viewMap"], resource);

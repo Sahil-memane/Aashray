@@ -461,6 +461,7 @@ Resources:
           CLAIMS_TABLE: !Ref Claims
           INVENTORY_TABLE: !Ref Inventory
           STOCK_EVENTS_TABLE: !Ref StockEvents
+          VOLUNTEER_LOCATIONS_TABLE: !Ref VolunteerLocations
       Policies:
         - Statement:
             - Effect: Allow
@@ -496,6 +497,9 @@ Resources:
             - Effect: Allow
               Action: dynamodb:PutItem
               Resource: !GetAtt StockEvents.Arn
+            - Effect: Allow
+              Action: dynamodb:DeleteItem
+              Resource: !GetAtt VolunteerLocations.Arn
       Events:
         CreateClaim:
           Type: HttpApi
@@ -840,7 +844,91 @@ Resources:
             Path: /inventory
             Method: GET
 
+  VolunteerLocations:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: claim_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: claim_id
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  MapKey:
+    Type: AWS::Location::APIKey
+    Properties:
+      KeyName: aashray-map
+      NoExpiry: true
+      Restrictions:
+        AllowActions:
+          - geo-maps:*
+        AllowResources:
+          - !Sub arn:${AWS::Partition}:geo-maps:${AWS::Region}::provider/default
+        AllowReferers:
+          - !Sub ${FrontendOrigin}/*
+          - http://localhost:5173/*
+
+  MapFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/functions/map/
+      Handler: app.handler
+      Layers: [!Ref CommonLayer]
+      Environment:
+        Variables:
+          USERS_TABLE: !Ref Users
+          COLLECTION_POINTS_TABLE: !Ref CollectionPoints
+          SHELTERS_TABLE: !Ref Shelters
+          INVENTORY_TABLE: !Ref Inventory
+          REQUESTS_TABLE: !Ref Requests
+          CLAIMS_TABLE: !Ref Claims
+          VOLUNTEER_LOCATIONS_TABLE: !Ref VolunteerLocations
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource:
+                - !GetAtt Users.Arn
+                - !GetAtt Claims.Arn
+            - Effect: Allow
+              Action: dynamodb:Scan
+              Resource:
+                - !GetAtt CollectionPoints.Arn
+                - !GetAtt Shelters.Arn
+                - !GetAtt Inventory.Arn
+                - !GetAtt VolunteerLocations.Arn
+            - Effect: Allow
+              Action: dynamodb:Query
+              Resource:
+                - !Sub ${Requests.Arn}/index/status-created-index
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+              Resource: !GetAtt VolunteerLocations.Arn
+      Events:
+        GetMap:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /map
+            Method: GET
+        ShareLocation:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /claims/{id}/location
+            Method: POST
+
 Outputs:
+  VolunteerLocationsTable:
+    Value: !Ref VolunteerLocations
+  MapKeyName:
+    Value: !Ref MapKey
   InventoryTable:
     Value: !Ref Inventory
   StockEventsTable:

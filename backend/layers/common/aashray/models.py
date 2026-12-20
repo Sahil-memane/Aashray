@@ -57,6 +57,11 @@ class StressBody(StrictModel):
     attempts: int = Field(ge=2, le=500)
 
 
+class ShareLocationBody(StrictModel):
+    lat: float = Field(ge=-90.0, le=90.0)
+    lng: float = Field(ge=-180.0, le=180.0)
+
+
 class UpdateRequestBody(StrictModel):
     quantity_needed: int = Field(ge=0, le=500)
     version: int = Field(ge=1)
